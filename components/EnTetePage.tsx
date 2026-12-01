@@ -204,19 +204,19 @@ export function EnTetePage() {
             {estRecruteurOuAdmin && (
               <>
                 <Link
-                  href="/recruteur/tableau-debord"
+                  href="/tableau-debord"
                   className="px-3 py-2 text-sm font-medium text-texte-secondaire hover:text-primaire hover:bg-fond-secondaire rounded-4px transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
                 >
                   Tableau de bord
                 </Link>
                 <Link
-                  href="/recruteur/offres"
+                  href="/offres"
                   className="px-3 py-2 text-sm font-medium text-texte-secondaire hover:text-primaire hover:bg-fond-secondaire rounded-4px transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
                 >
                   Offres
                 </Link>
                 <Link
-                  href="/recruteur/candidatures"
+                  href="/candidatures"
                   className="px-3 py-2 text-sm font-medium text-texte-secondaire hover:text-primaire hover:bg-fond-secondaire rounded-4px transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
                 >
                   Candidatures
@@ -227,13 +227,13 @@ export function EnTetePage() {
             {estAdmin && (
               <>
                 <Link
-                  href="/admin/entreprise"
+                  href="/entreprise"
                   className="px-3 py-2 text-sm font-medium text-texte-secondaire hover:text-primaire hover:bg-fond-secondaire rounded-4px transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
                 >
                   Entreprise
                 </Link>
                 <Link
-                  href="/admin/recruteurs"
+                  href="/recruteurs"
                   className="px-3 py-2 text-sm font-medium text-texte-secondaire hover:text-primaire hover:bg-fond-secondaire rounded-4px transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
                 >
                   Recruteurs

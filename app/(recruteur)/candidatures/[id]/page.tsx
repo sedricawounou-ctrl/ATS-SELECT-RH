@@ -188,7 +188,7 @@ export default async function CandidatureDetailPage({
               Cette candidature n'existe pas ou vous n'y avez pas accès.
             </p>
             <Link
-              href="/recruteur/candidatures"
+              href="/candidatures"
               className="inline-block bg-primaire text-white px-4 py-2 rounded-4px text-sm font-medium hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
             >
               Retour aux candidatures
@@ -219,7 +219,7 @@ export default async function CandidatureDetailPage({
               Vous ne pouvez consulter que les candidatures de votre entreprise.
             </p>
             <Link
-              href="/recruteur/candidatures"
+              href="/candidatures"
               className="inline-block bg-primaire text-white px-4 py-2 rounded-4px text-sm font-medium hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
             >
               Retour aux candidatures

@@ -40,11 +40,17 @@ export async function middleware(request: NextRequest) {
                      request.nextUrl.pathname.startsWith('/inscription')
 
   // Pages publiques accessibles sans compte
-  const isPublicPage = request.nextUrl.pathname === '/' ||
-                       request.nextUrl.pathname.startsWith('/offres/')
+  const path = request.nextUrl.pathname
+  const isPublicPage =
+    path === '/' ||
+    // détail d'une offre (/offres/[id]) mais pas /offres/nouvelle ni /offres/[id]/modifier
+    (/^\/offres\/[^/]+$/.test(path) && path !== '/offres/nouvelle') ||
+    path.startsWith('/candidature/') ||
+    path.startsWith('/mentions-legales') ||
+    path.startsWith('/politique-confidentialite')
 
   if (user && isAuthPage) {
-    return NextResponse.redirect(new URL('/tableau-de-bord', request.url))
+    return NextResponse.redirect(new URL('/tableau-debord', request.url))
   }
 
   if (!user && !isAuthPage && !isPublicPage && !request.nextUrl.pathname.startsWith('/mot-de-passe')) {

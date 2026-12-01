@@ -96,7 +96,7 @@ export default async function TableauDeBordPage() {
                 Vous n'avez pas encore créé d'offre.
               </p>
               <a
-                href="/recruteur/offres/nouvelle"
+                href="/offres/nouvelle"
                 className="mt-4 inline-block bg-primaire text-white px-4 py-2 rounded-4px text-sm font-medium hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
               >
                 Créer une offre
@@ -145,7 +145,7 @@ export default async function TableauDeBordPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right">
                         <a
-                          href={`/recruteur/candidatures?offre=${o.id}`}
+                          href={`/candidatures?offre=${o.id}`}
                           className="text-sm text-primaire hover:underline hover:text-primaire/90 focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2 rounded"
                         >
                           Voir les candidatures

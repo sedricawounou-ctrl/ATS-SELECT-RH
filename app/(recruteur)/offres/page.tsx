@@ -57,7 +57,7 @@ export default async function MesOffresPage() {
           </div>
 
           <Link
-            href="/recruteur/offres/nouvelle"
+            href="/offres/nouvelle"
             className="inline-flex items-center gap-2 bg-primaire text-white px-4 py-2 rounded-4px text-sm font-medium hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
           >
             + Créer une offre
@@ -73,7 +73,7 @@ export default async function MesOffresPage() {
               Cliquez sur "Créer une offre" pour publier votre première offre d'emploi.
             </p>
             <Link
-              href="/recruteur/offres/nouvelle"
+              href="/offres/nouvelle"
               className="inline-block bg-primaire text-white px-4 py-2 rounded-4px text-sm font-medium hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
             >
               Créer ma première offre
@@ -134,7 +134,7 @@ export default async function MesOffresPage() {
                           {offre.statut !== 'archivee' && (
                             <>
                               <Link
-                                href={`/recruteur/offres/${offre.id}/modifier`}
+                                href={`/offres/${offre.id}/modifier`}
                                 className="text-sm text-texte-secondaire hover:underline ml-2 sm:ml-0 focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2 rounded"
                               >
                                 Modifier

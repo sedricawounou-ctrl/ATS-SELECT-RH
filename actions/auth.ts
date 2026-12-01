@@ -94,9 +94,9 @@ export async function signIn(formData: FormData) {
   }
 
   if (user.role === 'recruteur' || user.role === 'administrateur') {
-    redirect('/recruteur/tableau-de-bord')
+    redirect('/tableau-debord')
   } else {
-    redirect('/candidat/profil')
+    redirect('/')
   }
 }
 

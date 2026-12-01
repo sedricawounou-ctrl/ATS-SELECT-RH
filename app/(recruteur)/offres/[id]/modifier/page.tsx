@@ -33,7 +33,7 @@ export default async function ModifierOffrePage({
               Cette offre n'existe pas ou vous n'avez pas le droit de la modifier.
             </p>
             <Link
-              href="/recruteur/offres"
+              href="/offres"
               className="inline-block bg-primaire text-white px-4 py-2 rounded-4px text-sm font-medium hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
             >
               Retour à mes offres

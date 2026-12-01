@@ -3,6 +3,9 @@ import { listerOffresPubliques } from '@/actions/offres'
 import { EnTetePage } from '@/components/EnTetePage'
 import { PiedDePage } from '@/components/PiedDePage'
 
+// La liste des offres change : la page ne doit pas être figée au moment du build.
+export const dynamic = 'force-dynamic'
+
 /**
  * Page d'accueil publique (/).
  * Affiche la liste des offres d'emploi publiées.
