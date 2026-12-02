@@ -2,6 +2,7 @@
 
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { uploadFichier, genererURLSignee } from '@/lib/storage'
+import { journaliser } from '@/lib/journal'
 
 /** Rend un nom de fichier utilisable comme clé de stockage (sans accents ni caractères spéciaux). */
 function nomFichierSur(nom: string) {
@@ -99,12 +100,16 @@ export async function soumettreCandidature(formData: FormData) {
   // --------------------------------------------------------------------------
   const { data: offre, error: offreError } = await supabase
     .from('offres')
-    .select('id, statut')
+    .select('id, statut, entreprise_id, entreprises(statut_compte)')
     .eq('id', offreId)
     .single()
 
   if (offreError || !offre) {
     return { success: false, erreur: 'Offre introuvable.' }
+  }
+  const entrepriseOffre: any = Array.isArray((offre as any).entreprises) ? (offre as any).entreprises[0] : (offre as any).entreprises
+  if (entrepriseOffre?.statut_compte === 'suspendu') {
+    return { success: false, erreur: 'Cette offre n\'est plus disponible.' }
   }
   if (offre.statut !== 'publiee') {
     return {
@@ -231,6 +236,14 @@ export async function soumettreCandidature(formData: FormData) {
   }
 
   const candidatureId = candidature.id
+
+  await journaliser({
+    action: 'candidature_recue',
+    cibleType: 'candidature',
+    cibleId: candidatureId,
+    entrepriseId: (offre as any).entreprise_id,
+    details: { offre_id: offreId, preselection },
+  })
 
   // --------------------------------------------------------------------------
   // 7. Enregistrement des fichiers dans la table "fichiers" (audit et RGPD)

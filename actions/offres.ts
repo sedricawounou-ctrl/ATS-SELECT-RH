@@ -1,51 +1,12 @@
 'use server'
 
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { createRedisClient } from '@/lib/redis'
-
-/**
- * Récupère l'utilisateur connecté à partir de la session Supabase (cookies).
- * Retourne le profil depuis la table `utilisateurs`, ou null si non connecté.
- */
-async function getUtilisateurConnecte() {
-  const cookieStore = await cookies()
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll() {
-          // Les Server Actions ne définissent pas de cookies ici.
-        },
-      },
-    }
-  )
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || !user) {
-    return null
-  }
-
-  const { data: profil } = await supabase
-    .from('utilisateurs')
-    .select('id, email, nom_complet, role, entreprise_id')
-    .eq('id', user.id)
-    .single()
-
-  return profil ?? null
-}
+import { getUtilisateurConnecte } from '@/lib/session'
+import { journaliser } from '@/lib/journal'
 
 /**
  * Vérifie que l'utilisateur connecté est un recruteur (ou administrateur)
@@ -53,7 +14,7 @@ async function getUtilisateurConnecte() {
  */
 async function verifierRecruteurEntreprise(
   entrepriseId: string,
-  utilisateur: { id: string; role: string; entreprise_id: string | null }
+  utilisateur: { id: string; role: string | null; entreprise_id: string | null }
 ) {
   if (!utilisateur || !utilisateur.entreprise_id) {
     throw new Error('Vous devez appartenir à une entreprise pour gérer des offres.')
@@ -198,9 +159,10 @@ export async function creerOffre(formData: FormData) {
     }
   }
 
-  revalidatePath('/recruteur/offres')
+  revalidatePath('/offres')
   revalidatePath('/')
 
+  await journaliser({ acteur: utilisateur, action: 'offre_creee', cibleType: 'offre', cibleId: offre.id, entrepriseId: utilisateur.entreprise_id })
   return { success: true, offreId: offre.id }
 }
 
@@ -370,10 +332,11 @@ export async function modifierOffre(formData: FormData) {
     }
   }
 
-  revalidatePath(`/recruteur/offres/${offreId}/modifier`)
-  revalidatePath('/recruteur/offres')
+  revalidatePath(`/offres/${offreId}/modifier`)
+  revalidatePath('/offres')
   revalidatePath('/')
 
+  await journaliser({ acteur: utilisateur, action: 'offre_modifiee', cibleType: 'offre', cibleId: offreId, entrepriseId: utilisateur.entreprise_id })
   return { success: true }
 }
 
@@ -420,9 +383,10 @@ export async function publierOffre(formData: FormData) {
     return { error: error.message || 'Erreur lors de la publication de l’offre.' }
   }
 
-  revalidatePath('/recruteur/offres')
+  revalidatePath('/offres')
   revalidatePath('/')
 
+  await journaliser({ acteur: utilisateur, action: 'offre_publiee', cibleType: 'offre', cibleId: offreId, entrepriseId: utilisateur.entreprise_id })
   return { success: true }
 }
 
@@ -469,9 +433,10 @@ export async function archiverOffre(formData: FormData) {
     return { error: error.message || 'Erreur lors de l’archivage de l’offre.' }
   }
 
-  revalidatePath('/recruteur/offres')
+  revalidatePath('/offres')
   revalidatePath('/')
 
+  await journaliser({ acteur: utilisateur, action: 'offre_archivee', cibleType: 'offre', cibleId: offreId, entrepriseId: utilisateur.entreprise_id })
   return { success: true }
 }
 
@@ -509,11 +474,12 @@ export async function listerOffresPubliques() {
       statut,
       image_url,
       created_at,
-      entreprises ( nom ),
+      entreprises!inner ( nom, statut_compte ),
       criteres_selection ( id, critere, type, valeur_attendue, est_obligatoire )
     `
     )
     .eq('statut', 'publiee')
+    .eq('entreprises.statut_compte', 'actif')
     .order('created_at', { ascending: false })
 
   if (error) {
@@ -616,12 +582,13 @@ export async function getOffrePublique(id: string) {
       statut,
       image_url,
       created_at,
-      entreprises ( nom ),
+      entreprises!inner ( nom, statut_compte ),
       criteres_selection ( id, critere, type, valeur_attendue, est_obligatoire )
     `
     )
     .eq('id', id)
     .eq('statut', 'publiee')
+    .eq('entreprises.statut_compte', 'actif')
     .single()
 
   if (error || !offre) {
@@ -635,7 +602,7 @@ export async function getOffrePublique(id: string) {
     localisation: offre.localisation,
     statut: offre.statut,
     imageUrl: offre.image_url ?? null,
-    entreprise: offre.entreprises?.[0]?.nom || '',
+    entreprise: (Array.isArray(offre.entreprises) ? offre.entreprises[0] : (offre.entreprises as any))?.nom || '',
     createdAt: offre.created_at,
     criteres: (offre.criteres_selection || []).map((c: any) => ({
       id: c.id,

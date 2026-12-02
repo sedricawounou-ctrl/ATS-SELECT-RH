@@ -28,6 +28,9 @@ async function verifierAccesRecruteur(): Promise<{ entrepriseId: string } | { er
   if (!utilisateur) {
     return { error: 'Vous devez être connecté pour accéder à cette page.' }
   }
+  if (utilisateur.compte_suspendu) {
+    return { error: 'Votre compte ou celui de votre entreprise est suspendu. Contactez le support.' }
+  }
   if (utilisateur.role !== 'recruteur' && utilisateur.role !== 'administrateur') {
     return { error: 'Seul un recruteur ou un administrateur peut accéder à cette page.' }
   }

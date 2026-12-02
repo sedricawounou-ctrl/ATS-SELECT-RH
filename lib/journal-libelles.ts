@@ -1,0 +1,88 @@
+/** Libellés lisibles des événements du journal et groupes de filtres. */
+export const LIBELLES_ACTIONS: Record<string, string> = {
+  inscription: 'Inscription',
+  connexion: 'Connexion',
+  connexion_refusee_suspendu: 'Connexion refusée (compte suspendu)',
+  mot_de_passe_modifie: 'Mot de passe modifié',
+  offre_creee: 'Offre créée',
+  offre_modifiee: 'Offre modifiée',
+  offre_publiee: 'Offre publiée',
+  offre_archivee: 'Offre archivée',
+  candidature_recue: 'Candidature reçue',
+  candidature_statut_modifie: 'Statut de candidature modifié',
+  recruteur_ajoute: 'Recruteur ajouté',
+  recruteur_supprime: 'Recruteur supprimé',
+  entreprise_modifiee: 'Entreprise modifiée',
+  admin_utilisateur_suspendu: 'Compte suspendu (super admin)',
+  admin_utilisateur_reactive: 'Compte réactivé (super admin)',
+  admin_entreprise_suspendue: 'Entreprise suspendue (super admin)',
+  admin_entreprise_reactivee: 'Entreprise réactivée (super admin)',
+  admin_entreprise_verifiee: 'Entreprise vérifiée (super admin)',
+  admin_entreprise_verification_retiree: 'Vérification retirée (super admin)',
+  admin_abonnement_modifie: 'Abonnement modifié (super admin)',
+}
+
+export const GROUPES_ACTIONS: Record<string, { libelle: string; actions: string[] }> = {
+  comptes: {
+    libelle: 'Comptes et connexions',
+    actions: ['inscription', 'connexion', 'connexion_refusee_suspendu', 'mot_de_passe_modifie'],
+  },
+  offres: {
+    libelle: 'Offres',
+    actions: ['offre_creee', 'offre_modifiee', 'offre_publiee', 'offre_archivee'],
+  },
+  candidatures: {
+    libelle: 'Candidatures',
+    actions: ['candidature_recue', 'candidature_statut_modifie'],
+  },
+  entreprises: {
+    libelle: 'Entreprises et équipes',
+    actions: ['recruteur_ajoute', 'recruteur_supprime', 'entreprise_modifiee'],
+  },
+  administration: {
+    libelle: 'Actions du super admin',
+    actions: [
+      'admin_utilisateur_suspendu',
+      'admin_utilisateur_reactive',
+      'admin_entreprise_suspendue',
+      'admin_entreprise_reactivee',
+      'admin_entreprise_verifiee',
+      'admin_entreprise_verification_retiree',
+      'admin_abonnement_modifie',
+    ],
+  },
+}
+
+export function libelleAction(action: string) {
+  return LIBELLES_ACTIONS[action] ?? action
+}
+
+export function formaterDate(date: string | null | undefined) {
+  if (!date) return '—'
+  return new Date(date).toLocaleString('fr-FR', {
+    timeZone: 'Africa/Porto-Novo',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export function formaterJour(date: string | null | undefined) {
+  if (!date) return '—'
+  return new Date(date).toLocaleDateString('fr-FR', {
+    timeZone: 'Africa/Porto-Novo',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+}
+
+export function resumerDetails(details: unknown) {
+  if (!details || typeof details !== 'object') return ''
+  return Object.entries(details as Record<string, unknown>)
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) => `${k} : ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+    .join(' · ')
+}

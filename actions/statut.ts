@@ -1,8 +1,8 @@
 'use server'
 
-import { createServerClient } from '@supabase/ssr'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { cookies } from 'next/headers'
+import { getUtilisateurConnecte } from '@/lib/session'
+import { journaliser } from '@/lib/journal'
 
 type NouveauStatut = 'a_traiter' | 'entretien' | 'accepte' | 'refuse'
 
@@ -11,45 +11,6 @@ interface StatutCandidature {
   statut: NouveauStatut | string
   offre_id: string
   entreprise_id: string
-}
-
-/**
- * Récupère l'utilisateur connecté à partir de la session Supabase (cookies).
- * Retourne le profil depuis la table `utilisateurs`, ou null si non connecté.
- */
-async function getUtilisateurConnecte() {
-  const cookieStore = await cookies()
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll() {
-          // Les Server Actions ne définissent pas de cookies ici.
-        },
-      },
-    }
-  )
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || !user) {
-    return null
-  }
-
-  const { data: profil } = await supabase
-    .from('utilisateurs')
-    .select('id, email, nom_complet, role, entreprise_id')
-    .eq('id', user.id)
-    .single()
-
-  return profil ?? null
 }
 
 /**
@@ -166,6 +127,15 @@ export async function changerStatutCandidature(
     }
   }
 
+  await journaliser({
+    acteur: utilisateur,
+    action: 'candidature_statut_modifie',
+    cibleType: 'candidature',
+    cibleId: candidatureId,
+    entrepriseId: utilisateur.entreprise_id,
+    details: { de: ancienStatut, vers: nouveauStatut },
+  })
+
   // --------------------------------------------------------------------------
   // 3. Insertion d'une ligne dans l'historique des changements de statut
   // --------------------------------------------------------------------------
@@ -174,7 +144,7 @@ export async function changerStatutCandidature(
     ancien_statut: ancienStatut,
     nouveau_statut: nouveauStatut,
     commentaire: commentaire || null,
-    recruteur_id: recruteurId || utilisateur.id,
+    recruteur_id: utilisateur.id, // l'auteur est toujours l'utilisateur connecté
     created_at: new Date().toISOString(),
   })
 

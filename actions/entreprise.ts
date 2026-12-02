@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { getUtilisateurConnecte } from '@/lib/session'
+import { journaliser } from '@/lib/journal'
 
 function versEntreprise(cle: 'error' | 'message', texte: string): never {
   redirect(`/entreprise?${cle}=${encodeURIComponent(texte)}`)
@@ -33,6 +34,8 @@ export async function modifierEntreprise(formData: FormData) {
     .eq('id', utilisateur.entreprise_id)
 
   if (error) versEntreprise('error', "Erreur lors de l'enregistrement. Veuillez réessayer.")
+
+  await journaliser({ acteur: utilisateur, action: 'entreprise_modifiee', cibleType: 'entreprise', cibleId: utilisateur.entreprise_id ?? undefined, entrepriseId: utilisateur.entreprise_id })
 
   revalidatePath('/entreprise')
   versEntreprise('message', 'Informations enregistrées.')

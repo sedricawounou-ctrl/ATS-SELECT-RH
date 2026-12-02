@@ -2,6 +2,7 @@
 
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { getUtilisateurConnecte } from '@/lib/session'
+import { journaliser } from '@/lib/journal'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 
@@ -16,11 +17,11 @@ async function checkAdmin() {
     throw new Error('Accès non autorisé')
   }
 
-  return { userId: utilisateur.id, entrepriseId: utilisateur.entreprise_id }
+  return { userId: utilisateur.id, entrepriseId: utilisateur.entreprise_id, utilisateur }
 }
 
 export async function ajouterRecruteur(formData: FormData) {
-  const { entrepriseId } = await checkAdmin()
+  const { entrepriseId, utilisateur } = await checkAdmin()
   const email = formData.get('email') as string
   const nom = formData.get('nom') as string
   const password = formData.get('password') as string
@@ -54,11 +55,13 @@ export async function ajouterRecruteur(formData: FormData) {
     throw new Error(profileError.message)
   }
 
-  revalidatePath('/(admin)/recruteurs')
+  await journaliser({ acteur: utilisateur, action: 'recruteur_ajoute', cibleType: 'utilisateur', cibleId: authData.user.id, entrepriseId, details: { email } })
+
+  revalidatePath('/recruteurs')
 }
 
 export async function supprimerRecruteur(id: string) {
-  const { entrepriseId } = await checkAdmin()
+  const { entrepriseId, utilisateur } = await checkAdmin()
   const supabase = createSupabaseServerClient()
 
   // Vérifier que le recruteur appartient bien à la même entreprise
@@ -84,5 +87,7 @@ export async function supprimerRecruteur(id: string) {
 
   await supabase.auth.admin.deleteUser(id)
 
-  revalidatePath('/(admin)/recruteurs')
+  await journaliser({ acteur: utilisateur, action: 'recruteur_supprime', cibleType: 'utilisateur', cibleId: id, entrepriseId })
+
+  revalidatePath('/recruteurs')
 }

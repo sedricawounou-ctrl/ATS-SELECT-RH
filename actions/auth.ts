@@ -5,6 +5,7 @@ import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createSupabaseServerClient } from '@/lib/supabase'
+import { journaliser } from '@/lib/journal'
 
 /**
  * Client d'authentification (clé publique « anon » + cookies de session).
@@ -119,6 +120,8 @@ export async function signUp(formData: FormData) {
     versPage('/inscription', 'error', 'Erreur lors de la création du profil. Veuillez réessayer.')
   }
 
+  let entrepriseCreeeId: string | null = null
+
   if (roleDemande === 'recruteur') {
     const { data: entreprise, error: entrepriseError } = await admin
       .from('entreprises')
@@ -135,6 +138,8 @@ export async function signUp(formData: FormData) {
       )
     }
 
+    entrepriseCreeeId = entreprise.id
+
     const { error: lienError } = await admin
       .from('utilisateurs')
       .update({ entreprise_id: entreprise.id })
@@ -149,6 +154,15 @@ export async function signUp(formData: FormData) {
       )
     }
   }
+
+  await journaliser({
+    acteur: { id: userId, email },
+    action: 'inscription',
+    cibleType: 'utilisateur',
+    cibleId: userId,
+    entrepriseId: entrepriseCreeeId,
+    details: { role },
+  })
 
   revalidatePath('/', 'layout')
   versPage('/connexion', 'message', 'Compte créé avec succès. Vous pouvez vous connecter.')
@@ -169,7 +183,9 @@ export async function signIn(formData: FormData) {
   const admin = createSupabaseServerClient()
   const { data: profil } = await admin
     .from('utilisateurs')
-    .select('role')
+    .select(
+      'role, suspendu, est_super_admin, entreprise_id, entreprises!fk_utilisateurs_entreprise_id(statut_compte)'
+    )
     .eq('id', data.user.id)
     .single()
 
@@ -178,10 +194,33 @@ export async function signIn(formData: FormData) {
     versPage('/connexion', 'error', 'Profil introuvable.')
   }
 
+  const entreprise: any = Array.isArray(profil.entreprises) ? profil.entreprises[0] : profil.entreprises
+  const suspendu =
+    !profil.est_super_admin && (Boolean(profil.suspendu) || entreprise?.statut_compte === 'suspendu')
+
+  if (suspendu) {
+    await supabase.auth.signOut()
+    await journaliser({
+      acteur: { id: data.user.id, email },
+      action: 'connexion_refusee_suspendu',
+      entrepriseId: profil.entreprise_id,
+    })
+    versPage('/connexion', 'error', 'Votre compte est suspendu. Contactez le support.')
+  }
+
+  await journaliser({
+    acteur: { id: data.user.id, email },
+    action: 'connexion',
+    entrepriseId: profil.entreprise_id,
+  })
+
   revalidatePath('/', 'layout')
 
   if (profil.role === 'recruteur' || profil.role === 'administrateur') {
     redirect('/tableau-debord')
+  }
+  if (profil.est_super_admin) {
+    redirect('/super-admin')
   }
   redirect('/')
 }
@@ -246,6 +285,8 @@ export async function updatePassword(formData: FormData) {
   if (error) {
     versPage('/mot-de-passe-reinitialiser', 'error', messageErreurAuth(error.message))
   }
+
+  await journaliser({ acteur: { id: user.id, email: user.email ?? '' }, action: 'mot_de_passe_modifie', cibleType: 'utilisateur', cibleId: user.id })
 
   await supabase.auth.signOut()
   revalidatePath('/', 'layout')
