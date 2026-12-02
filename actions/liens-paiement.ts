@@ -1,30 +1,22 @@
 'use server'
 
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { cookies } from 'next/headers'
+import { getUtilisateurConnecte } from '@/lib/session'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 
 async function checkAdmin() {
-  const supabase = createSupabaseServerClient()
-  const cookieStore = await cookies()
-  const session = await supabase.auth.getUser()
+  const utilisateur = await getUtilisateurConnecte()
 
-  if (!session.data.user) {
+  if (!utilisateur) {
     redirect('/connexion')
   }
 
-  const { data: user, error } = await supabase
-    .from('utilisateurs')
-    .select('role, entreprise_id')
-    .eq('id', session.data.user.id)
-    .single()
-
-  if (error || user.role !== 'administrateur') {
+  if (utilisateur.role !== 'administrateur' || !utilisateur.entreprise_id) {
     throw new Error('Accès non autorisé')
   }
 
-  return { userId: session.data.user.id, entrepriseId: user.entreprise_id }
+  return { userId: utilisateur.id, entrepriseId: utilisateur.entreprise_id }
 }
 
 export async function ajouterLienPaiement(formData: FormData) {

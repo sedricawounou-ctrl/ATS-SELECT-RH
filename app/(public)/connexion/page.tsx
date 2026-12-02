@@ -1,9 +1,12 @@
 import { signIn } from '@/actions/auth'
 import Link from 'next/link'
 import { EnTetePage } from '@/components/EnTetePage'
+import { MessageAlerte } from '@/components/MessageAlerte'
 import { PiedDePage } from '@/components/PiedDePage'
 
-export default function ConnexionPage() {
+export default async function ConnexionPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
+  const { error, message } = await searchParams
+
   return (
     <div className="min-h-screen bg-fond-secondaire flex flex-col">
       <EnTetePage />
@@ -11,6 +14,7 @@ export default function ConnexionPage() {
       <main className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md rounded-8px bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold text-texte-principal mb-6">Connexion</h1>
+          <MessageAlerte erreur={error} message={message} />
           <form action={signIn} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-texte-principal mb-1">

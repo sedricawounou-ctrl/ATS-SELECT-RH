@@ -21,10 +21,11 @@ interface OffreAvecCompteur {
 export default async function CandidaturesPage({
   searchParams,
 }: {
-  searchParams: { offre_id?: string; statut?: string }
+  searchParams: Promise<{ offre_id?: string; offre?: string; statut?: string }>
 }) {
-  const offre_id = searchParams.offre_id || undefined
-  const statut = searchParams.statut as Statut | undefined
+  const params = await searchParams
+  const offre_id = params.offre_id || params.offre || undefined
+  const statut = params.statut as Statut | undefined
 
   const { candidatures, error: candidaturesError } = await listerCandidaturesEntreprise(
     offre_id,

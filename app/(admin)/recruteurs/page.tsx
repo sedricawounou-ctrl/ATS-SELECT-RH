@@ -1,5 +1,5 @@
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { cookies } from 'next/headers'
+import { getUtilisateurConnecte } from '@/lib/session'
 import { redirect } from 'next/navigation'
 import { ajouterRecruteur, supprimerRecruteur } from '@/actions/recruteurs-admin'
 import { EnTetePage } from '@/components/EnTetePage'
@@ -9,20 +9,13 @@ export const dynamic = 'force-dynamic'
 
 export default async function RecruteursAdminPage() {
   const supabase = createSupabaseServerClient()
-  const cookieStore = await cookies()
-  const session = await supabase.auth.getUser()
+  const user = await getUtilisateurConnecte()
 
-  if (!session.data.user) {
+  if (!user) {
     redirect('/connexion')
   }
 
-  const { data: user } = await supabase
-    .from('utilisateurs')
-    .select('role, entreprise_id')
-    .eq('id', session.data.user.id)
-    .single()
-
-  if (!user || user.role !== 'administrateur' || !user.entreprise_id) {
+  if (user.role !== 'administrateur' || !user.entreprise_id) {
     redirect('/connexion?error=Accès non autorisé')
   }
 
@@ -132,7 +125,7 @@ export default async function RecruteursAdminPage() {
                         {rec.role}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        {session.data.user && rec.id !== session.data.user.id && (
+                        {rec.id !== user.id && (
                           <form
                             action={async (formData: FormData) => {
                               'use server'

@@ -1,9 +1,12 @@
 import { resetPassword } from '@/actions/auth'
 import Link from 'next/link'
 import { EnTetePage } from '@/components/EnTetePage'
+import { MessageAlerte } from '@/components/MessageAlerte'
 import { PiedDePage } from '@/components/PiedDePage'
 
-export default function MotDePasseOubliePage() {
+export default async function MotDePasseOubliePage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
+  const { error, message } = await searchParams
+
   return (
     <div className="min-h-screen bg-fond-secondaire flex flex-col">
       <EnTetePage />
@@ -14,6 +17,7 @@ export default function MotDePasseOubliePage() {
           <p className="text-texte-secondaire mb-6">
             Entrez votre adresse email pour recevoir un lien de réinitialisation.
           </p>
+          <MessageAlerte erreur={error} message={message} />
           <form action={resetPassword} className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-texte-principal mb-1">

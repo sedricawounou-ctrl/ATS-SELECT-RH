@@ -3,6 +3,15 @@
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { uploadFichier, genererURLSignee } from '@/lib/storage'
 
+/** Rend un nom de fichier utilisable comme clé de stockage (sans accents ni caractères spéciaux). */
+function nomFichierSur(nom: string) {
+  return nom
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '_')
+    .slice(-100)
+}
+
 /**
  * Server Action : soumettreCandidature
  *
@@ -67,6 +76,24 @@ export async function soumettreCandidature(formData: FormData) {
     }
   }
 
+  // Le contenu réel du CV doit être un PDF (on ne se fie pas qu'au type annoncé).
+  const enteteCv = new TextDecoder().decode(await cvFichier.slice(0, 5).arrayBuffer())
+  if (enteteCv !== '%PDF-') {
+    return { success: false, erreur: 'Le CV doit être un fichier PDF valide.' }
+  }
+  const TYPES_LETTRE_AUTORISES = [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'text/plain',
+  ]
+  if (lettreFichier && lettreFichier.size > 0 && !TYPES_LETTRE_AUTORISES.includes(lettreFichier.type)) {
+    return {
+      success: false,
+      erreur: 'La lettre de motivation doit être un fichier PDF, Word (.doc, .docx) ou texte.',
+    }
+  }
+
   // --------------------------------------------------------------------------
   // 2. Récupération de l'offre et de ses critères obligatoires
   // --------------------------------------------------------------------------
@@ -104,7 +131,7 @@ export async function soumettreCandidature(formData: FormData) {
   // 3. Upload du CV dans le bucket privé "cvs"
   // --------------------------------------------------------------------------
   const timestamp = Date.now()
-  const cvChemin = `cvs/${offreId}/${timestamp}-${cvFichier.name.replace(/\s+/g, '_')}`
+  const cvChemin = `cvs/${offreId}/${timestamp}-${nomFichierSur(cvFichier.name)}`
 
   try {
     await uploadFichier('cvs', cvFichier, cvChemin)
@@ -119,7 +146,7 @@ export async function soumettreCandidature(formData: FormData) {
   let lettreChemin: string | null = null
 
   if (lettreFichier && lettreFichier.size > 0) {
-    lettreChemin = `lettres-motivation/${offreId}/${timestamp}-${lettreFichier.name.replace(/\s+/g, '_')}`
+    lettreChemin = `lettres-motivation/${offreId}/${timestamp}-${nomFichierSur(lettreFichier.name)}`
     try {
       await uploadFichier('lettres-motivation', lettreFichier, lettreChemin)
     } catch {

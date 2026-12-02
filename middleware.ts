@@ -46,6 +46,7 @@ export async function middleware(request: NextRequest) {
     // détail d'une offre (/offres/[id]) mais pas /offres/nouvelle ni /offres/[id]/modifier
     (/^\/offres\/[^/]+$/.test(path) && path !== '/offres/nouvelle') ||
     path.startsWith('/candidature/') ||
+    path.startsWith('/auth/') ||
     path.startsWith('/mentions-legales') ||
     path.startsWith('/politique-confidentialite')
 

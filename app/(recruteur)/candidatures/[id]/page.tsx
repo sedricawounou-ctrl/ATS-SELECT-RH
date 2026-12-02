@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { getUtilisateurConnecte } from '@/lib/session'
 import { redirect } from 'next/navigation'
 import { BadgeStatut, BadgePreselection } from '@/components/ui/BadgeStatut'
 import { createSupabaseServerClient } from '@/lib/supabase'
@@ -44,29 +45,6 @@ interface DonneesCandidature {
   offres: { id: string; titre: string; entreprise_id: string } | null
 }
 
-/**
- * Récupère l'utilisateur connecté (profil) depuis la session Supabase.
- */
-async function getUtilisateurConnecte() {
-  const supabase = createSupabaseServerClient()
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || !user) {
-    return null
-  }
-
-  const { data: profil } = await supabase
-    .from('utilisateurs')
-    .select('id, email, nom_complet, role, entreprise_id')
-    .eq('id', user.id)
-    .single()
-
-  return profil ?? null
-}
 
 /**
  * Vérifie que l'utilisateur connecté est un recruteur ou administrateur.

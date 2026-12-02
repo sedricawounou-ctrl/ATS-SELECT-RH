@@ -1,29 +1,30 @@
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { cookies } from 'next/headers'
+import { getUtilisateurConnecte } from '@/lib/session'
 import { redirect } from 'next/navigation'
 import LienPaiement from '@/components/ui/LienPaiement'
 import { ajouterLienPaiement, supprimerLienPaiement } from '@/actions/liens-paiement'
+import { modifierEntreprise } from '@/actions/entreprise'
+import { MessageAlerte } from '@/components/MessageAlerte'
 import { EnTetePage } from '@/components/EnTetePage'
 import { PiedDePage } from '@/components/PiedDePage'
 
 export const dynamic = 'force-dynamic'
 
-export default async function EntrepriseAdminPage() {
-  const supabase = createSupabaseServerClient()
-  const cookieStore = await cookies()
-  const session = await supabase.auth.getUser()
+export default async function EntrepriseAdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; message?: string }>
+}) {
+  const { error, message } = await searchParams
 
-  if (!session.data.user) {
+  const supabase = createSupabaseServerClient()
+  const user = await getUtilisateurConnecte()
+
+  if (!user) {
     redirect('/connexion')
   }
 
-  const { data: user } = await supabase
-    .from('utilisateurs')
-    .select('role, entreprise_id')
-    .eq('id', session.data.user.id)
-    .single()
-
-  if (!user || user.role !== 'administrateur' || !user.entreprise_id) {
+  if (user.role !== 'administrateur' || !user.entreprise_id) {
     redirect('/connexion?error=Accès non autorisé')
   }
 
@@ -48,36 +49,39 @@ export default async function EntrepriseAdminPage() {
       <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         <h1 className="text-2xl font-bold text-texte-principal mb-6">Paramètres de l'entreprise</h1>
 
+        <MessageAlerte erreur={error} message={message} />
+
         {/* Informations de l'entreprise */}
         <div className="bg-white rounded-8px border border-fond-secondaire p-6 shadow-sm mb-8">
           <h2 className="text-lg font-semibold text-texte-principal mb-4">Informations générales</h2>
-          <dl className="space-y-4">
+          <form action={modifierEntreprise} className="space-y-4">
             <div>
-              <dt className="block text-sm font-medium text-texte-secondaire">Nom de l'entreprise</dt>
-              <dd className="mt-1 text-texte-principal font-semibold">{entreprise?.nom || 'Non défini'}</dd>
+              <label htmlFor="nom" className="block text-sm font-medium text-texte-principal mb-1">
+                Nom de l'entreprise
+              </label>
+              <input id="nom" name="nom" type="text" required defaultValue={entreprise?.nom ?? ''} className="w-full px-3 py-2 border border-secondaire rounded-4px text-texte-principal placeholder-texte-secondaire focus:outline-none focus:ring-2 focus:ring-primaire focus:border-transparent transition-colors" />
             </div>
             <div>
-              <dt className="block text-sm font-medium text-texte-secondaire">Site Web</dt>
-              <dd className="mt-1 text-primaire">
-                {entreprise?.site_web ? (
-                  <a
-                    href={entreprise.site_web}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:underline focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2 rounded"
-                  >
-                    {entreprise.site_web}
-                  </a>
-                ) : (
-                  'Non défini'
-                )}
-              </dd>
+              <label htmlFor="site_web" className="block text-sm font-medium text-texte-principal mb-1">
+                Site web
+              </label>
+              <input id="site_web" name="site_web" type="url" placeholder="https://www.exemple.com" defaultValue={entreprise?.site_web ?? ''} className="w-full px-3 py-2 border border-secondaire rounded-4px text-texte-principal placeholder-texte-secondaire focus:outline-none focus:ring-2 focus:ring-primaire focus:border-transparent transition-colors" />
             </div>
             <div>
-              <dt className="block text-sm font-medium text-texte-secondaire">Adresse</dt>
-              <dd className="mt-1 text-texte-principal">{entreprise?.adresse || 'Non définie'}</dd>
+              <label htmlFor="adresse" className="block text-sm font-medium text-texte-principal mb-1">
+                Adresse
+              </label>
+              <input id="adresse" name="adresse" type="text" defaultValue={entreprise?.adresse ?? ''} className="w-full px-3 py-2 border border-secondaire rounded-4px text-texte-principal placeholder-texte-secondaire focus:outline-none focus:ring-2 focus:ring-primaire focus:border-transparent transition-colors" />
             </div>
-          </dl>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="inline-flex justify-center rounded-4px border border-transparent bg-primaire py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-opacity-90 focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
+              >
+                Enregistrer
+              </button>
+            </div>
+          </form>
         </div>
 
         {/* Gestion des liens de paiement */}

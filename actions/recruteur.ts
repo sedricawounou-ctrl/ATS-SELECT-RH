@@ -1,123 +1,68 @@
 'use server'
 
-import { createServerClient } from '@supabase/ssr'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { createRedisClient } from '@/lib/redis'
-import { cookies } from 'next/headers'
+import { getUtilisateurConnecte } from '@/lib/session'
 
-/**
- * Récupère l'utilisateur connecté à partir de la session Supabase (cookies).
- * Retourne le profil depuis la table `utilisateurs`, ou null si non connecté.
- */
-async function getUtilisateurConnecte() {
-  const cookieStore = await cookies()
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll() {
-          // Les Server Actions ne définissent pas de cookies ici.
-        },
-      },
-    }
-  )
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
-
-  if (error || !user) {
-    return null
-  }
-
-  const { data: profil } = await supabase
-    .from('utilisateurs')
-    .select('id, email, nom_complet, role, entreprise_id')
-    .eq('id', user.id)
-    .single()
-
-  return profil ?? null
+// Correspondance entre les libellés affichés et les valeurs stockées en base.
+const STATUT_VERS_CODE: Record<string, string> = {
+  'À traiter': 'a_traiter',
+  Entretien: 'entretien',
+  Accepté: 'accepte',
+  Refusé: 'refuse',
+}
+type StatutLibelle = 'À traiter' | 'Entretien' | 'Accepté' | 'Refusé'
+const CODE_VERS_STATUT: Record<string, StatutLibelle> = {
+  a_traiter: 'À traiter',
+  entretien: 'Entretien',
+  accepte: 'Accepté',
+  refuse: 'Refusé',
 }
 
 /**
- * Récupère l'entreprise_id du recruteur connecté.
- * Met en cache l'information dans Redis (TTL 5 minutes).
+ * Vérifie que l'utilisateur est un recruteur/administrateur rattaché à une
+ * entreprise. Retourne soit { entrepriseId }, soit { error } (jamais d'exception,
+ * pour que les pages affichent un message clair).
  */
-async function getEntrepriseId() {
+async function verifierAccesRecruteur(): Promise<{ entrepriseId: string } | { error: string }> {
   const utilisateur = await getUtilisateurConnecte()
-  if (!utilisateur) throw new Error('Non authentifié')
-  if (!utilisateur.entreprise_id) throw new Error('Entreprise non trouvée')
-
-  const redis = createRedisClient()
-  const cacheKey = `user_entreprise:${utilisateur.id}`
-
-  try {
-    const cached = await redis.get(cacheKey)
-    if (cached) {
-      return cached as string
-    }
-  } catch {
-    // Si Redis est indisponible, on continue sans cache
+  if (!utilisateur) {
+    return { error: 'Vous devez être connecté pour accéder à cette page.' }
   }
-
-  // Mise en cache pour 5 minutes (TTL court)
-  try {
-    await redis.set(cacheKey, utilisateur.entreprise_id, { ex: 300 })
-  } catch {
-    // Ignore si Redis indisponible
-  }
-
-  return utilisateur.entreprise_id
-}
-
-/**
- * Vérifie que l'utilisateur connecté est un recruteur ou un administrateur.
- * Lance une erreur sinon.
- */
-async function verifierDroitsRecruteur(utilisateur: { role: string | null }) {
   if (utilisateur.role !== 'recruteur' && utilisateur.role !== 'administrateur') {
-    throw new Error("Seul un recruteur ou un administrateur peut accéder à cette page.")
+    return { error: 'Seul un recruteur ou un administrateur peut accéder à cette page.' }
   }
+  if (!utilisateur.entreprise_id) {
+    return {
+      error:
+        "Votre compte n'est rattaché à aucune entreprise. Contactez l'administrateur de votre entreprise.",
+    }
+  }
+  return { entrepriseId: utilisateur.entreprise_id }
 }
 
 /**
  * Liste les candidatures de l'entreprise du recruteur connecté.
- * Filtres optionnels : offre_id, statut.
- * Protégé par RLS : seuls les candidatures de l'entreprise du recruteur sont renvoyées.
+ * Filtres optionnels : offre_id, statut (libellé : « À traiter », « Entretien »…).
  * Tri par date de création (plus récentes en premier).
- *
- * Retourne un tableau de candidatures formatées.
  */
-export async function listerCandidaturesEntreprise(
-  offre_id?: string,
-  statut?: string
-) {
-  const utilisateur = await getUtilisateurConnecte()
-  if (!utilisateur) {
-    return { error: 'Vous devez être connecté pour consulter les candidatures.' }
-  }
+export async function listerCandidaturesEntreprise(offre_id?: string, statut?: string) {
+  const acces = await verifierAccesRecruteur()
+  if ('error' in acces) return { error: acces.error }
 
-  await verifierDroitsRecruteur(utilisateur)
-
-  const entrepriseId = await getEntrepriseId()
   const supabase = createSupabaseServerClient()
 
+  // La table candidatures n'a pas de colonne entreprise_id : on passe par l'offre.
   let query = supabase
     .from('candidatures')
-    .select('*, offres(titre)')
-    .eq('entreprise_id', entrepriseId)
+    .select('*, offres!inner(titre, entreprise_id)')
+    .eq('offres.entreprise_id', acces.entrepriseId)
     .order('created_at', { ascending: false })
 
   if (offre_id) {
     query = query.eq('offre_id', offre_id)
   }
   if (statut) {
-    query = query.eq('statut', statut)
+    query = query.eq('statut', STATUT_VERS_CODE[statut] ?? statut)
   }
 
   const { data, error } = await query
@@ -130,7 +75,7 @@ export async function listerCandidaturesEntreprise(
       id: c.id,
       nom_candidat: c.nom || 'Candidat',
       offre_titre: c.offres?.titre || 'Offre',
-      statut: c.statut || 'À traiter',
+      statut: CODE_VERS_STATUT[c.statut] ?? 'À traiter',
       preselection: c.preselection || false,
       date_candidature: c.created_at,
     })),
@@ -140,18 +85,11 @@ export async function listerCandidaturesEntreprise(
 /**
  * Liste les offres de l'entreprise du recruteur connecté,
  * avec le nombre de candidatures par offre.
- *
- * Retourne : { offres: [{ id, titre, statut, nbCandidatures, createdAt }] }
  */
 export async function listerMesOffresAvecCompteur() {
-  const utilisateur = await getUtilisateurConnecte()
-  if (!utilisateur) {
-    return { error: 'Vous devez être connecté pour consulter vos offres.' }
-  }
+  const acces = await verifierAccesRecruteur()
+  if ('error' in acces) return { error: acces.error }
 
-  await verifierDroitsRecruteur(utilisateur)
-
-  const entrepriseId = await getEntrepriseId()
   const supabase = createSupabaseServerClient()
 
   const { data: offres, error } = await supabase
@@ -165,7 +103,7 @@ export async function listerMesOffresAvecCompteur() {
       candidatures ( id )
     `
     )
-    .eq('entreprise_id', entrepriseId)
+    .eq('entreprise_id', acces.entrepriseId)
     .order('created_at', { ascending: false })
 
   if (error) {

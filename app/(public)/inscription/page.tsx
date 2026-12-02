@@ -1,9 +1,12 @@
 import { signUp } from '@/actions/auth'
 import Link from 'next/link'
 import { EnTetePage } from '@/components/EnTetePage'
+import { MessageAlerte } from '@/components/MessageAlerte'
 import { PiedDePage } from '@/components/PiedDePage'
 
-export default function InscriptionPage() {
+export default async function InscriptionPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
+  const { error, message } = await searchParams
+
   return (
     <div className="min-h-screen bg-fond-secondaire flex flex-col">
       <EnTetePage />
@@ -11,6 +14,7 @@ export default function InscriptionPage() {
       <main className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md rounded-8px bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold text-texte-principal mb-6">Inscription</h1>
+          <MessageAlerte erreur={error} message={message} />
           <form action={signUp} className="space-y-4">
             <div>
               <label htmlFor="nom" className="block text-sm font-medium text-texte-principal mb-1">
@@ -69,6 +73,19 @@ export default function InscriptionPage() {
                 <option value="candidat">Candidat — Je cherche un emploi</option>
                 <option value="recruteur">Recruteur — Je recrute pour mon entreprise</option>
               </select>
+            </div>
+            <div>
+              <label htmlFor="entreprise" className="block text-sm font-medium text-texte-principal mb-1">
+                Nom de votre entreprise <span className="text-texte-secondaire font-normal">(obligatoire pour un recruteur)</span>
+              </label>
+              <input
+                id="entreprise"
+                name="entreprise"
+                type="text"
+                placeholder="Ma société SARL"
+                autoComplete="organization"
+                className="w-full px-3 py-2 border border-secondaire rounded-4px text-texte-principal placeholder-texte-secondaire focus:outline-none focus:ring-2 focus:ring-primaire focus:border-transparent transition-colors"
+              />
             </div>
             <button
               type="submit"
