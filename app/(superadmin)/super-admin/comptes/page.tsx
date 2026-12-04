@@ -10,39 +10,45 @@ import { formaterDate, formaterJour } from '@/lib/journal-libelles'
 export const dynamic = 'force-dynamic'
 
 const ROLES = ['candidat', 'recruteur', 'administrateur']
+const TAILLE_PAGE = 50
 
 export default async function ComptesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; role?: string; error?: string; message?: string }>
+  searchParams: Promise<{ q?: string; role?: string; page?: string; error?: string; message?: string }>
 }) {
   await exigerSuperAdmin()
-  const { q, role, error, message } = await searchParams
+  const { q, role, page, error, message } = await searchParams
+  const numero = Math.max(1, Number.parseInt(page ?? '1', 10) || 1)
   const supabase = createSupabaseServerClient()
 
   let requete = supabase
     .from('utilisateurs')
     .select(
-      'id, email, nom_complet, role, est_super_admin, suspendu, created_at, entreprise_id, entreprises!fk_utilisateurs_entreprise_id(nom, statut_compte)'
+      'id, email, nom_complet, telephone, role, est_super_admin, suspendu, created_at, derniere_connexion, entreprise_id, entreprises!fk_utilisateurs_entreprise_id(nom, statut_compte)',
+      { count: 'exact' }
     )
     .order('created_at', { ascending: false })
-    .limit(200)
+    .order('id', { ascending: false })
+    .range((numero - 1) * TAILLE_PAGE, numero * TAILLE_PAGE - 1)
 
   const recherche = (q ?? '').replace(/[%,()*\\]/g, ' ').trim()
   if (recherche) requete = requete.or(`email.ilike.%${recherche}%,nom_complet.ilike.%${recherche}%`)
   if (role && ROLES.includes(role)) requete = requete.eq('role', role)
 
-  const [{ data: comptes }, { data: auth }] = await Promise.all([
-    requete,
-    supabase.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-  ])
+  const { data: comptes, count } = await requete
+  const liste = comptes ?? []
+  const total = count ?? 0
+  const pages = Math.max(1, Math.ceil(total / TAILLE_PAGE))
 
-  const infosAuth = new Map<string, { derniere: string | null; confirme: boolean }>()
-  for (const u of auth?.users ?? []) {
-    infosAuth.set(u.id, { derniere: u.last_sign_in_at ?? null, confirme: Boolean(u.email_confirmed_at) })
+  const params = (p: number) => {
+    const u = new URLSearchParams()
+    if (recherche) u.set('q', recherche)
+    if (role) u.set('role', role)
+    u.set('page', String(p))
+    return `?${u.toString()}`
   }
 
-  const liste = comptes ?? []
   const champ =
     'px-3 py-2 border border-secondaire rounded-4px text-texte-principal focus:outline-none focus:ring-2 focus:ring-primaire focus:border-transparent'
 
@@ -51,7 +57,7 @@ export default async function ComptesPage({
       <EnTetePage />
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         <h1 className="text-2xl font-bold text-texte-principal mb-1">Comptes</h1>
-        <p className="text-texte-secondaire mb-6">Tous les comptes de la plateforme ({liste.length} affichés, 200 maximum).</p>
+        <p className="text-texte-secondaire mb-6">{total} compte(s) correspondant(s).</p>
         <NavSuperAdmin actif="comptes" />
         <MessageAlerte erreur={error} message={message} />
 
@@ -79,6 +85,7 @@ export default async function ComptesPage({
             <thead className="bg-fond-secondaire text-left text-xs uppercase tracking-wider text-texte-secondaire">
               <tr>
                 <th className="px-4 py-3">Compte</th>
+                <th className="px-4 py-3">Téléphone</th>
                 <th className="px-4 py-3">Rôle</th>
                 <th className="px-4 py-3">Entreprise</th>
                 <th className="px-4 py-3">Inscrit le</th>
@@ -89,15 +96,14 @@ export default async function ComptesPage({
             </thead>
             <tbody className="divide-y divide-fond-secondaire">
               {liste.map((u: any) => {
-                const info = infosAuth.get(u.id)
                 const entreprise = Array.isArray(u.entreprises) ? u.entreprises[0] : u.entreprises
                 return (
                   <tr key={u.id}>
                     <td className="px-4 py-3">
                       <p className="font-medium text-texte-principal">{u.nom_complet || '—'}</p>
                       <p className="text-xs text-texte-secondaire">{u.email}</p>
-                      {info && !info.confirme && <p className="text-xs text-attention">E-mail non confirmé</p>}
                     </td>
+                    <td className="px-4 py-3 whitespace-nowrap">{u.telephone || '—'}</td>
                     <td className="px-4 py-3 capitalize">
                       {u.role}
                       {u.est_super_admin && (
@@ -106,7 +112,7 @@ export default async function ComptesPage({
                     </td>
                     <td className="px-4 py-3">{entreprise?.nom ?? '—'}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{formaterJour(u.created_at)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{formaterDate(info?.derniere)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formaterDate(u.derniere_connexion)}</td>
                     <td className="px-4 py-3">
                       {u.suspendu ? (
                         <span className="px-2 py-0.5 text-xs rounded-4px bg-red-50 text-red-700 border border-red-200">Suspendu</span>
@@ -135,12 +141,22 @@ export default async function ComptesPage({
               })}
               {liste.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-texte-secondaire italic">Aucun compte ne correspond.</td>
+                  <td colSpan={8} className="px-4 py-6 text-center text-texte-secondaire italic">Aucun compte ne correspond.</td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+
+        {pages > 1 && (
+          <div className="mt-4 flex items-center justify-between text-sm">
+            <span className="text-texte-secondaire">Page {numero} sur {pages}</span>
+            <div className="flex gap-3">
+              {numero > 1 && <a href={params(numero - 1)} className="text-primaire hover:underline">← Précédente</a>}
+              {numero < pages && <a href={params(numero + 1)} className="text-primaire hover:underline">Suivante →</a>}
+            </div>
+          </div>
+        )}
       </main>
       <PiedDePage />
     </div>

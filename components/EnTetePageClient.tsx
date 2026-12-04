@@ -127,7 +127,7 @@ export function EnTetePageClient({ utilisateur }: { utilisateur: UtilisateurProf
           {/* Navigation principale (desktop) */}
           <nav
             id="menu-mobile"
-            className={`hidden lg:flex items-center gap-1 ${menuMobileOuvert ? 'lg:hidden' : ''} fixed lg:static inset-0 lg:auto bg-white lg:bg-transparent flex-col lg:flex-row justify-start lg:justify-end items-start lg:items-center p-4 lg:p-0 z-50 lg:z-auto w-full lg:w-auto h-auto lg:h-16 overflow-y-auto`}
+            className={`${menuMobileOuvert ? 'flex' : 'hidden lg:flex'} gap-1 fixed lg:static top-16 left-0 right-0 bottom-0 lg:inset-auto bg-white lg:bg-transparent flex-col lg:flex-row justify-start lg:justify-end items-start lg:items-center p-4 lg:p-0 z-50 lg:z-auto w-full lg:w-auto h-auto lg:h-16 overflow-y-auto`}
             aria-label="Navigation principale"
           >
             {estRecruteurOuAdmin && (
@@ -175,6 +175,12 @@ export function EnTetePageClient({ utilisateur }: { utilisateur: UtilisateurProf
                   className="px-3 py-2 text-sm font-medium text-texte-secondaire hover:text-primaire hover:bg-fond-secondaire rounded-4px transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
                 >
                   Recruteurs
+                </Link>
+                <Link
+                  href="/abonnement"
+                  className="px-3 py-2 text-sm font-medium text-texte-secondaire hover:text-primaire hover:bg-fond-secondaire rounded-4px transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
+                >
+                  Abonnement
                 </Link>
               </>
             )}

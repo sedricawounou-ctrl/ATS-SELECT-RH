@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { exigerSuperAdmin } from '@/lib/superadmin'
 import { journaliser } from '@/lib/journal'
+import { createRedisClient } from '@/lib/redis'
+import { ajouterJours, getParametres } from '@/lib/abonnement'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -155,4 +157,179 @@ export async function definirAbonnementEntreprise(formData: FormData) {
 
   revalidatePath('/super-admin', 'layout')
   retour(page, 'message', 'Abonnement enregistré.')
+}
+
+/** Vide le cache de la liste publique des offres (si Upstash est configuré). */
+async function viderCacheOffres() {
+  try {
+    await createRedisClient().del('offres:publiques')
+  } catch {
+    // Pas de cache ou cache indisponible : rien à faire.
+  }
+}
+
+/** Active ou désactive l'exigence d'abonnement pour toute la plateforme. */
+export async function basculerAbonnementObligatoire(formData: FormData) {
+  const admin = await exigerSuperAdmin()
+  const page = '/super-admin/abonnements'
+  const activer = formData.get('activer') === '1'
+
+  if (activer && formData.get('confirmer') !== 'oui') {
+    retour(page, 'error', "Cochez la case de confirmation pour activer l'exigence d'abonnement.")
+  }
+
+  const supabase = createSupabaseServerClient()
+  const { error } = await supabase
+    .from('parametres_plateforme')
+    .update({ abonnement_obligatoire: activer, updated_at: new Date().toISOString() })
+    .eq('id', true)
+
+  if (error) retour(page, 'error', "Erreur lors de l'enregistrement. Veuillez réessayer.")
+
+  await journaliser({
+    acteur: admin,
+    action: activer ? 'admin_abonnement_obligatoire_active' : 'admin_abonnement_obligatoire_desactive',
+  })
+
+  await viderCacheOffres()
+  revalidatePath('/', 'layout')
+  retour(
+    page,
+    'message',
+    activer
+      ? "L'abonnement est maintenant exigé : les entreprises dont l'essai est terminé sont bloquées."
+      : "L'abonnement n'est plus exigé : toutes les entreprises retrouvent l'accès."
+  )
+}
+
+/** Enregistre les durées (essai, abonnement) et le produit Chariow. */
+export async function enregistrerParametresAbonnement(formData: FormData) {
+  const admin = await exigerSuperAdmin()
+  const page = '/super-admin/abonnements'
+
+  const essai = Number(formData.get('duree_essai_jours'))
+  const duree = Number(formData.get('duree_abonnement_jours'))
+  const produit = String(formData.get('chariow_product_id') ?? '').trim()
+
+  if (!Number.isInteger(essai) || essai < 0 || essai > 365) {
+    retour(page, 'error', "La durée de l'essai doit être un nombre de jours entre 0 et 365.")
+  }
+  if (!Number.isInteger(duree) || duree < 1 || duree > 3650) {
+    retour(page, 'error', "La durée de l'abonnement doit être un nombre de jours entre 1 et 3650.")
+  }
+  if (produit && !/^[A-Za-z0-9_-]{3,100}$/.test(produit)) {
+    retour(page, 'error', 'Identifiant de produit Chariow invalide (exemple : prd_abc123).')
+  }
+
+  const supabase = createSupabaseServerClient()
+  const { error } = await supabase
+    .from('parametres_plateforme')
+    .update({
+      duree_essai_jours: essai,
+      duree_abonnement_jours: duree,
+      chariow_product_id: produit || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', true)
+
+  if (error) retour(page, 'error', "Erreur lors de l'enregistrement. Veuillez réessayer.")
+
+  await journaliser({
+    acteur: admin,
+    action: 'admin_parametres_abonnement_modifies',
+    details: { essai_jours: essai, abonnement_jours: duree, produit_chariow: produit || null },
+  })
+
+  revalidatePath('/', 'layout')
+  retour(page, 'message', 'Paramètres enregistrés.')
+}
+
+/** Accorde ou retire à une entreprise l'accès gratuit (partenaire, démonstration…). */
+export async function basculerExemptionEntreprise(formData: FormData) {
+  const admin = await exigerSuperAdmin()
+  const page = '/super-admin/entreprises'
+  const id = String(formData.get('id') ?? '')
+  const exemptee = formData.get('exemptee') === '1'
+
+  if (!UUID.test(id)) retour(page, 'error', 'Entreprise invalide.')
+
+  const supabase = createSupabaseServerClient()
+  const { data: entreprise, error } = await supabase
+    .from('entreprises')
+    .update({ exemptee_abonnement: exemptee })
+    .eq('id', id)
+    .select('id, nom')
+    .single()
+
+  if (error || !entreprise) retour(page, 'error', "Erreur lors de l'enregistrement. Veuillez réessayer.")
+
+  await journaliser({
+    acteur: admin,
+    action: exemptee ? 'admin_entreprise_exemption_activee' : 'admin_entreprise_exemption_retiree',
+    cibleType: 'entreprise',
+    cibleId: id,
+    entrepriseId: id,
+    details: { nom: entreprise.nom },
+  })
+
+  await viderCacheOffres()
+  revalidatePath('/', 'layout')
+  retour(page, 'message', exemptee ? 'Accès offert à cette entreprise.' : "Accès offert retiré : l'abonnement s'applique de nouveau.")
+}
+
+/** Rattache un paiement reçu sans entreprise identifiée à une entreprise, et la crédite. */
+export async function rattacherPaiement(formData: FormData) {
+  const admin = await exigerSuperAdmin()
+  const page = '/super-admin/paiements'
+  const paiementId = String(formData.get('paiement_id') ?? '')
+  const entrepriseId = String(formData.get('entreprise_id') ?? '')
+
+  if (!UUID.test(paiementId) || !UUID.test(entrepriseId)) retour(page, 'error', 'Sélection invalide.')
+
+  const supabase = createSupabaseServerClient()
+  const parametres = await getParametres()
+
+  const { data: entreprise } = await supabase
+    .from('entreprises')
+    .select('id, nom, abonnement_expire_le')
+    .eq('id', entrepriseId)
+    .single()
+  if (!entreprise) retour(page, 'error', 'Entreprise introuvable.')
+
+  const maintenant = new Date()
+  const actuelle = entreprise.abonnement_expire_le ? new Date(entreprise.abonnement_expire_le) : null
+  const debut = actuelle && actuelle > maintenant ? actuelle : maintenant
+  const fin = ajouterJours(debut, parametres.duree_abonnement_jours)
+
+  // Réclamation atomique : un paiement ne peut être rattaché qu'une fois
+  const { data: reclame } = await supabase
+    .from('paiements')
+    .update({
+      entreprise_id: entreprise.id,
+      statut: 'reussi',
+      periode_debut: debut.toISOString(),
+      periode_fin: fin.toISOString(),
+    })
+    .eq('id', paiementId)
+    .eq('statut', 'non_attribue')
+    .select('id, vente_id')
+
+  if (!reclame || reclame.length === 0) retour(page, 'error', 'Ce paiement a déjà été traité.')
+
+  await supabase
+    .from('entreprises')
+    .update({ abonnement_expire_le: fin.toISOString(), plan: 'abonnement' })
+    .eq('id', entreprise.id)
+
+  await journaliser({
+    acteur: admin,
+    action: 'admin_paiement_rattache',
+    cibleType: 'paiement',
+    cibleId: reclame[0].vente_id ?? paiementId,
+    entrepriseId: entreprise.id,
+    details: { nom: entreprise.nom, jusqu_au: fin.toISOString().slice(0, 10) },
+  })
+
+  revalidatePath('/', 'layout')
+  retour(page, 'message', `Paiement rattaché à ${entreprise.nom} : accès prolongé jusqu'au ${fin.toLocaleDateString('fr-FR')}.`)
 }

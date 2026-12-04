@@ -20,6 +20,15 @@ export const LIBELLES_ACTIONS: Record<string, string> = {
   admin_entreprise_verifiee: 'Entreprise vérifiée (super admin)',
   admin_entreprise_verification_retiree: 'Vérification retirée (super admin)',
   admin_abonnement_modifie: 'Abonnement modifié (super admin)',
+  admin_abonnement_obligatoire_active: "Exigence d'abonnement activée (super admin)",
+  admin_abonnement_obligatoire_desactive: "Exigence d'abonnement désactivée (super admin)",
+  admin_parametres_abonnement_modifies: "Paramètres d'abonnement modifiés (super admin)",
+  admin_entreprise_exemption_activee: 'Exemption accordée (super admin)',
+  admin_entreprise_exemption_retiree: 'Exemption retirée (super admin)',
+  admin_paiement_rattache: 'Paiement rattaché à une entreprise (super admin)',
+  admin_export_contacts: 'Export de contacts (super admin)',
+  abonnement_paiement_recu: "Paiement d'abonnement reçu",
+  abonnement_paiement_non_attribue: 'Paiement reçu sans entreprise identifiée',
 }
 
 export const GROUPES_ACTIONS: Record<string, { libelle: string; actions: string[] }> = {
@@ -39,9 +48,24 @@ export const GROUPES_ACTIONS: Record<string, { libelle: string; actions: string[
     libelle: 'Entreprises et équipes',
     actions: ['recruteur_ajoute', 'recruteur_supprime', 'entreprise_modifiee'],
   },
+  abonnements: {
+    libelle: 'Abonnements et paiements',
+    actions: [
+      'abonnement_paiement_recu',
+      'abonnement_paiement_non_attribue',
+      'admin_abonnement_modifie',
+      'admin_abonnement_obligatoire_active',
+      'admin_abonnement_obligatoire_desactive',
+      'admin_parametres_abonnement_modifies',
+      'admin_entreprise_exemption_activee',
+      'admin_entreprise_exemption_retiree',
+      'admin_paiement_rattache',
+    ],
+  },
   administration: {
     libelle: 'Actions du super admin',
     actions: [
+      'admin_export_contacts',
       'admin_utilisateur_suspendu',
       'admin_utilisateur_reactive',
       'admin_entreprise_suspendue',

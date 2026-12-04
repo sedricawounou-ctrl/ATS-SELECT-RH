@@ -47,10 +47,10 @@ export default async function CandidaturesPage({
               {candidaturesError || offresError}
             </p>
             <a
-              href="/connexion"
+              href={String((candidaturesError || offresError) ?? '').includes('abonnement') ? '/abonnement' : '/'}
               className="inline-block bg-primaire text-white px-4 py-2 rounded-4px text-sm font-medium hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-primaire focus:ring-offset-2"
             >
-              Se connecter
+              {String((candidaturesError || offresError) ?? '').includes('abonnement') ? "Voir l'abonnement" : "Retour à l'accueil"}
             </a>
           </div>
         </main>

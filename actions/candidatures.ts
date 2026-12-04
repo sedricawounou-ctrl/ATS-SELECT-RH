@@ -3,6 +3,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { uploadFichier, genererURLSignee } from '@/lib/storage'
 import { journaliser } from '@/lib/journal'
+import { calculerAbonnement, getParametres } from '@/lib/abonnement'
 
 /** Rend un nom de fichier utilisable comme clé de stockage (sans accents ni caractères spéciaux). */
 function nomFichierSur(nom: string) {
@@ -100,7 +101,7 @@ export async function soumettreCandidature(formData: FormData) {
   // --------------------------------------------------------------------------
   const { data: offre, error: offreError } = await supabase
     .from('offres')
-    .select('id, statut, entreprise_id, entreprises(statut_compte)')
+    .select('id, statut, entreprise_id, entreprises(statut_compte, exemptee_abonnement, abonnement_expire_le, essai_fin_le)')
     .eq('id', offreId)
     .single()
 
@@ -108,7 +109,8 @@ export async function soumettreCandidature(formData: FormData) {
     return { success: false, erreur: 'Offre introuvable.' }
   }
   const entrepriseOffre: any = Array.isArray((offre as any).entreprises) ? (offre as any).entreprises[0] : (offre as any).entreprises
-  if (entrepriseOffre?.statut_compte === 'suspendu') {
+  const accesEntreprise = calculerAbonnement(entrepriseOffre, await getParametres())
+  if (!accesEntreprise.acces) {
     return { success: false, erreur: 'Cette offre n\'est plus disponible.' }
   }
   if (offre.statut !== 'publiee') {

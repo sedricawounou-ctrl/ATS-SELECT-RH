@@ -2,16 +2,23 @@ import { cache } from 'react'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { createSupabaseServerClient } from '@/lib/supabase'
+import { calculerAbonnement, getParametres, type ResumeAbonnement } from '@/lib/abonnement'
 
 export interface UtilisateurConnecte {
   id: string
   email: string
   nom_complet: string | null
+  telephone: string | null
+  entreprise_nom: string | null
   /** Rôle effectif : null si le compte (ou son entreprise) est suspendu. */
   role: string | null
   entreprise_id: string | null
   est_super_admin: boolean
   compte_suspendu: boolean
+  /** État d'abonnement de l'entreprise (null si le compte n'a pas d'entreprise). */
+  abonnement: ResumeAbonnement | null
+  /** Vrai si l'abonnement est exigé et que l'essai/l'abonnement de l'entreprise est terminé. */
+  abonnement_bloque: boolean
 }
 
 /**
@@ -56,7 +63,7 @@ export const getUtilisateurConnecte = cache(async (): Promise<UtilisateurConnect
   const { data: profil } = await admin
     .from('utilisateurs')
     .select(
-      'id, email, nom_complet, role, entreprise_id, est_super_admin, suspendu, entreprises!fk_utilisateurs_entreprise_id(statut_compte)'
+      'id, email, nom_complet, telephone, role, entreprise_id, est_super_admin, suspendu, entreprises!fk_utilisateurs_entreprise_id(nom, statut_compte, exemptee_abonnement, abonnement_expire_le, essai_fin_le)'
     )
     .eq('id', user.id)
     .single()
@@ -68,13 +75,22 @@ export const getUtilisateurConnecte = cache(async (): Promise<UtilisateurConnect
   const suspendu =
     !estSuperAdmin && (Boolean(profil.suspendu) || entreprise?.statut_compte === 'suspendu')
 
+  const parametres = await getParametres()
+  const abonnement = entreprise ? calculerAbonnement(entreprise, parametres) : null
+  const abonnementBloque =
+    !estSuperAdmin && !suspendu && abonnement ? abonnement.requis && abonnement.etat === 'expire' : false
+
   return {
     id: profil.id,
     email: profil.email,
     nom_complet: profil.nom_complet,
+    telephone: profil.telephone ?? null,
+    entreprise_nom: entreprise?.nom ?? null,
     role: suspendu ? null : profil.role,
     entreprise_id: profil.entreprise_id,
     est_super_admin: estSuperAdmin,
     compte_suspendu: suspendu,
+    abonnement,
+    abonnement_bloque: abonnementBloque,
   }
 })

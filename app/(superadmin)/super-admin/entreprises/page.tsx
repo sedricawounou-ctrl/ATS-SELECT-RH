@@ -1,10 +1,12 @@
 import { exigerSuperAdmin } from '@/lib/superadmin'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import {
+  basculerExemptionEntreprise,
   basculerVerificationEntreprise,
   definirAbonnementEntreprise,
   definirStatutEntreprise,
 } from '@/actions/super-admin'
+import { LIBELLES_ETAT, type EtatAbonnement } from '@/lib/abonnement'
 import { EnTetePage } from '@/components/EnTetePage'
 import { PiedDePage } from '@/components/PiedDePage'
 import { MessageAlerte } from '@/components/MessageAlerte'
@@ -16,27 +18,48 @@ export const dynamic = 'force-dynamic'
 export default async function EntreprisesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filtre?: string; error?: string; message?: string }>
+  searchParams: Promise<{ filtre?: string; etat?: string; page?: string; error?: string; message?: string }>
 }) {
   await exigerSuperAdmin()
-  const { filtre, error, message } = await searchParams
+  const { filtre, etat, page, error, message } = await searchParams
+  const numero = Math.max(1, Number.parseInt(page ?? '1', 10) || 1)
+  const TAILLE_PAGE = 25
   const supabase = createSupabaseServerClient()
 
-  let requete = supabase.from('vue_entreprises_stats').select('*').order('created_at', { ascending: false }).limit(200)
+  let requete = supabase
+    .from('vue_entreprises_stats')
+    .select('*', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range((numero - 1) * TAILLE_PAGE, numero * TAILLE_PAGE - 1)
+  if (etat && ['essai', 'abonne', 'expire', 'exempte', 'suspendu'].includes(etat)) requete = requete.eq('etat_abonnement', etat)
   if (filtre === 'a_verifier') requete = requete.eq('verifiee', false)
   if (filtre === 'suspendues') requete = requete.eq('statut_compte', 'suspendu')
   if (filtre === 'verifiees') requete = requete.eq('verifiee', true)
 
-  const { data } = await requete
+  const { data, count } = await requete
   const liste = data ?? []
+  const total = count ?? 0
+  const pages = Math.max(1, Math.ceil(total / TAILLE_PAGE))
+  const lien = (p: number) => {
+    const u = new URLSearchParams()
+    if (filtre) u.set('filtre', filtre)
+    if (etat) u.set('etat', etat)
+    u.set('page', String(p))
+    return `?${u.toString()}`
+  }
 
   const champ =
     'w-full px-3 py-2 border border-secondaire rounded-4px text-sm text-texte-principal focus:outline-none focus:ring-2 focus:ring-primaire focus:border-transparent'
   const onglets = [
-    { cle: '', libelle: 'Toutes' },
-    { cle: 'a_verifier', libelle: 'À vérifier' },
-    { cle: 'verifiees', libelle: 'Vérifiées' },
-    { cle: 'suspendues', libelle: 'Suspendues' },
+    { cle: '', libelle: 'Toutes', param: 'filtre' },
+    { cle: 'a_verifier', libelle: 'À vérifier', param: 'filtre' },
+    { cle: 'verifiees', libelle: 'Vérifiées', param: 'filtre' },
+    { cle: 'suspendues', libelle: 'Suspendues', param: 'filtre' },
+    { cle: 'essai', libelle: 'En essai', param: 'etat' },
+    { cle: 'abonne', libelle: 'Abonnées', param: 'etat' },
+    { cle: 'expire', libelle: 'Expirées', param: 'etat' },
+    { cle: 'exempte', libelle: 'Exemptées', param: 'etat' },
   ]
 
   return (
@@ -49,19 +72,22 @@ export default async function EntreprisesPage({
         <MessageAlerte erreur={error} message={message} />
 
         <div className="mb-6 flex flex-wrap gap-2">
-          {onglets.map((o) => (
-            <a
-              key={o.cle}
-              href={o.cle ? `?filtre=${o.cle}` : '?'}
-              className={
-                (filtre ?? '') === o.cle
-                  ? 'px-3 py-1.5 text-sm rounded-4px bg-texte-principal text-white'
-                  : 'px-3 py-1.5 text-sm rounded-4px bg-white border border-fond-secondaire text-texte-secondaire hover:text-primaire'
-              }
-            >
-              {o.libelle}
-            </a>
-          ))}
+          {onglets.map((o) => {
+            const actif = o.param === 'etat' ? etat === o.cle : o.cle === '' ? !filtre && !etat : filtre === o.cle
+            return (
+              <a
+                key={`${o.param}-${o.cle}`}
+                href={o.cle ? `?${o.param}=${o.cle}` : '?'}
+                className={
+                  actif
+                    ? 'px-3 py-1.5 text-sm rounded-4px bg-texte-principal text-white'
+                    : 'px-3 py-1.5 text-sm rounded-4px bg-white border border-fond-secondaire text-texte-secondaire hover:text-primaire'
+                }
+              >
+                {o.libelle}
+              </a>
+            )
+          })}
         </div>
 
         <div className="space-y-4">
@@ -82,6 +108,9 @@ export default async function EntreprisesPage({
                   ) : (
                     <span className="px-2 py-0.5 text-xs rounded-4px bg-yellow-50 text-yellow-800 border border-yellow-200">À vérifier</span>
                   )}
+                  <span className="px-2 py-0.5 text-xs rounded-4px bg-fond-secondaire text-texte-principal border border-secondaire">
+                    {LIBELLES_ETAT[e.etat_abonnement as EtatAbonnement] ?? e.etat_abonnement}
+                  </span>
                   {e.statut_compte === 'suspendu' ? (
                     <span className="px-2 py-0.5 text-xs rounded-4px bg-red-50 text-red-700 border border-red-200">Suspendue</span>
                   ) : (
@@ -94,6 +123,10 @@ export default async function EntreprisesPage({
                 <div><dt className="text-xs text-texte-secondaire">Comptes</dt><dd className="font-semibold">{e.nb_utilisateurs}</dd></div>
                 <div><dt className="text-xs text-texte-secondaire">Offres (publiées)</dt><dd className="font-semibold">{e.nb_offres} ({e.nb_offres_publiees})</dd></div>
                 <div><dt className="text-xs text-texte-secondaire">Candidatures</dt><dd className="font-semibold">{e.nb_candidatures}</dd></div>
+                <div>
+                  <dt className="text-xs text-texte-secondaire">Fin d'essai</dt>
+                  <dd className="font-semibold">{e.essai_fin_le ? formaterJour(e.essai_fin_le) : '—'}</dd>
+                </div>
                 <div>
                   <dt className="text-xs text-texte-secondaire">Offre / expiration</dt>
                   <dd className="font-semibold capitalize">
@@ -108,6 +141,13 @@ export default async function EntreprisesPage({
                   <input type="hidden" name="verifiee" value={e.verifiee ? '0' : '1'} />
                   <button type="submit" className="text-sm font-medium text-primaire hover:underline">
                     {e.verifiee ? 'Retirer la vérification' : 'Marquer comme vérifiée'}
+                  </button>
+                </form>
+                <form action={basculerExemptionEntreprise}>
+                  <input type="hidden" name="id" value={e.id} />
+                  <input type="hidden" name="exemptee" value={e.exemptee_abonnement ? '0' : '1'} />
+                  <button type="submit" className="text-sm font-medium text-primaire hover:underline">
+                    {e.exemptee_abonnement ? "Retirer l'accès offert" : "Offrir l'accès (exempter)"}
                   </button>
                 </form>
                 <form action={definirStatutEntreprise}>
@@ -152,6 +192,15 @@ export default async function EntreprisesPage({
             <p className="text-texte-secondaire italic">Aucune entreprise dans cette catégorie.</p>
           )}
         </div>
+        {pages > 1 && (
+          <div className="mt-4 flex items-center justify-between text-sm">
+            <span className="text-texte-secondaire">Page {numero} sur {pages} · {total} entreprise(s)</span>
+            <div className="flex gap-3">
+              {numero > 1 && <a href={lien(numero - 1)} className="text-primaire hover:underline">← Précédente</a>}
+              {numero < pages && <a href={lien(numero + 1)} className="text-primaire hover:underline">Suivante →</a>}
+            </div>
+          </div>
+        )}
         <datalist id="plans">
           <option value="gratuit" />
           <option value="essentiel" />

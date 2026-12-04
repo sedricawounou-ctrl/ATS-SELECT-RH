@@ -47,6 +47,7 @@ export async function middleware(request: NextRequest) {
     (/^\/offres\/[^/]+$/.test(path) && path !== '/offres/nouvelle') ||
     path.startsWith('/candidature/') ||
     path.startsWith('/auth/') ||
+    path.startsWith('/api/webhooks/') ||
     path.startsWith('/mentions-legales') ||
     path.startsWith('/politique-confidentialite')
 

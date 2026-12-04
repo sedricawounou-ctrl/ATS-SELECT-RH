@@ -23,7 +23,7 @@ const CODE_VERS_STATUT: Record<string, StatutLibelle> = {
  * entreprise. Retourne soit { entrepriseId }, soit { error } (jamais d'exception,
  * pour que les pages affichent un message clair).
  */
-async function verifierAccesRecruteur(): Promise<{ entrepriseId: string } | { error: string }> {
+async function verifierAccesRecruteur(): Promise<{ entrepriseId: string } | { error: string; code?: 'abonnement' }> {
   const utilisateur = await getUtilisateurConnecte()
   if (!utilisateur) {
     return { error: 'Vous devez être connecté pour accéder à cette page.' }
@@ -33,6 +33,12 @@ async function verifierAccesRecruteur(): Promise<{ entrepriseId: string } | { er
   }
   if (utilisateur.role !== 'recruteur' && utilisateur.role !== 'administrateur') {
     return { error: 'Seul un recruteur ou un administrateur peut accéder à cette page.' }
+  }
+  if (utilisateur.abonnement_bloque) {
+    return {
+      error: "Votre période d'essai ou votre abonnement est terminé. Abonnez-vous pour continuer à recruter.",
+      code: 'abonnement',
+    }
   }
   if (!utilisateur.entreprise_id) {
     return {
@@ -50,7 +56,7 @@ async function verifierAccesRecruteur(): Promise<{ entrepriseId: string } | { er
  */
 export async function listerCandidaturesEntreprise(offre_id?: string, statut?: string) {
   const acces = await verifierAccesRecruteur()
-  if ('error' in acces) return { error: acces.error }
+  if ('error' in acces) return { error: acces.error, code: acces.code }
 
   const supabase = createSupabaseServerClient()
 
@@ -91,7 +97,7 @@ export async function listerCandidaturesEntreprise(offre_id?: string, statut?: s
  */
 export async function listerMesOffresAvecCompteur() {
   const acces = await verifierAccesRecruteur()
-  if ('error' in acces) return { error: acces.error }
+  if ('error' in acces) return { error: acces.error, code: acces.code }
 
   const supabase = createSupabaseServerClient()
 

@@ -22,7 +22,7 @@ export default async function SuperAdminPage() {
   await exigerSuperAdmin()
   const supabase = createSupabaseServerClient()
 
-  const [{ data: stats }, { data: aVerifier }, { data: recent }] = await Promise.all([
+  const [{ data: stats }, { data: aVerifier }, { data: recent }, { data: statsAbo }] = await Promise.all([
     supabase.rpc('stats_globales'),
     supabase
       .from('vue_entreprises_stats')
@@ -32,10 +32,13 @@ export default async function SuperAdminPage() {
       .order('created_at', { ascending: false })
       .limit(5),
     supabase.from('journal_activite').select('*').order('created_at', { ascending: false }).limit(10),
+    supabase.rpc('stats_abonnements'),
   ])
 
   const s = (stats ?? {}) as Record<string, number>
   const n = (cle: string) => Number(s[cle] ?? 0)
+  const a = (statsAbo ?? {}) as Record<string, number>
+  const na = (cle: string) => Number(a[cle] ?? 0)
 
   return (
     <div className="min-h-screen bg-fond-secondaire flex flex-col">
@@ -59,6 +62,14 @@ export default async function SuperAdminPage() {
           <Carte titre="Vérifiées" valeur={n('entreprises_verifiees')} detail={`${n('entreprises') - n('entreprises_verifiees')} à vérifier`} />
           <Carte titre="Suspendues" valeur={n('entreprises_suspendues')} />
           <Carte titre="Offres publiées" valeur={n('offres_publiees')} detail={`${n('offres')} offres au total`} />
+        </div>
+
+        <h2 className="text-sm font-semibold text-texte-secondaire uppercase tracking-wider mb-3">Abonnements</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <Carte titre="En essai gratuit" valeur={na('essai')} />
+          <Carte titre="Abonnées" valeur={na('abonnees')} />
+          <Carte titre="Expirées" valeur={na('expirees')} />
+          <Carte titre="Paiements à rattacher" valeur={na('non_attribues')} detail={`${na('paiements_reussis')} paiement(s) reçu(s)`} />
         </div>
 
         <h2 className="text-sm font-semibold text-texte-secondaire uppercase tracking-wider mb-3">Activité de recrutement</h2>

@@ -7,6 +7,7 @@ import { createSupabaseServerClient } from '@/lib/supabase'
 import { createRedisClient } from '@/lib/redis'
 import { getUtilisateurConnecte } from '@/lib/session'
 import { journaliser } from '@/lib/journal'
+import { conditionAccesEntreprise, getParametres } from '@/lib/abonnement'
 
 /**
  * Vérifie que l'utilisateur connecté est un recruteur (ou administrateur)
@@ -14,7 +15,7 @@ import { journaliser } from '@/lib/journal'
  */
 async function verifierRecruteurEntreprise(
   entrepriseId: string,
-  utilisateur: { id: string; role: string | null; entreprise_id: string | null }
+  utilisateur: { id: string; role: string | null; entreprise_id: string | null; abonnement_bloque?: boolean }
 ) {
   if (!utilisateur || !utilisateur.entreprise_id) {
     throw new Error('Vous devez appartenir à une entreprise pour gérer des offres.')
@@ -26,6 +27,10 @@ async function verifierRecruteurEntreprise(
 
   if (utilisateur.role !== 'recruteur' && utilisateur.role !== 'administrateur') {
     throw new Error("Seul un recruteur ou un administrateur peut gérer des offres.")
+  }
+
+  if (utilisateur.abonnement_bloque) {
+    throw new Error("Votre période d'essai ou votre abonnement est terminé. Abonnez-vous pour gérer vos offres.")
   }
 
   return true
@@ -53,6 +58,10 @@ export async function creerOffre(formData: FormData) {
 
   if (!utilisateur.entreprise_id) {
     return { error: 'Vous devez appartenir à une entreprise pour créer une offre.' }
+  }
+
+  if (utilisateur.abonnement_bloque) {
+    return { error: "Votre période d'essai ou votre abonnement est terminé. Abonnez-vous pour créer une offre." }
   }
 
   const titre = (formData.get('titre') as string)?.trim()
@@ -462,6 +471,7 @@ export async function listerOffresPubliques() {
   }
 
   const supabase = createSupabaseServerClient()
+  const parametres = await getParametres()
 
   const { data: offres, error } = await supabase
     .from('offres')
@@ -480,6 +490,7 @@ export async function listerOffresPubliques() {
     )
     .eq('statut', 'publiee')
     .eq('entreprises.statut_compte', 'actif')
+    .or(conditionAccesEntreprise(parametres), { referencedTable: 'entreprises' })
     .order('created_at', { ascending: false })
 
   if (error) {
@@ -570,6 +581,7 @@ export async function listerMesOffres() {
  */
 export async function getOffrePublique(id: string) {
   const supabase = createSupabaseServerClient()
+  const parametres = await getParametres()
 
   const { data: offre, error } = await supabase
     .from('offres')
@@ -589,6 +601,7 @@ export async function getOffrePublique(id: string) {
     .eq('id', id)
     .eq('statut', 'publiee')
     .eq('entreprises.statut_compte', 'actif')
+    .or(conditionAccesEntreprise(parametres), { referencedTable: 'entreprises' })
     .single()
 
   if (error || !offre) {

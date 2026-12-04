@@ -75,6 +75,19 @@ export default async function InscriptionPage({ searchParams }: { searchParams: 
               </select>
             </div>
             <div>
+              <label htmlFor="telephone" className="block text-sm font-medium text-texte-principal mb-1">
+                Téléphone <span className="text-texte-secondaire font-normal">(obligatoire pour un recruteur)</span>
+              </label>
+              <input
+                id="telephone"
+                name="telephone"
+                type="tel"
+                placeholder="01 97 00 00 00 ou +33 6 12 34 56 78"
+                autoComplete="tel"
+                className="w-full px-3 py-2 border border-secondaire rounded-4px text-texte-principal placeholder-texte-secondaire focus:outline-none focus:ring-2 focus:ring-primaire focus:border-transparent transition-colors"
+              />
+            </div>
+            <div>
               <label htmlFor="entreprise" className="block text-sm font-medium text-texte-principal mb-1">
                 Nom de votre entreprise <span className="text-texte-secondaire font-normal">(obligatoire pour un recruteur)</span>
               </label>

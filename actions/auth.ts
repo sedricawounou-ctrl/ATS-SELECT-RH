@@ -6,6 +6,8 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { journaliser } from '@/lib/journal'
+import { ajouterJours, getParametres } from '@/lib/abonnement'
+import { MESSAGE_TELEPHONE_INVALIDE, normaliserTelephone } from '@/lib/telephone'
 
 /**
  * Client d'authentification (clé publique « anon » + cookies de session).
@@ -76,6 +78,7 @@ export async function signUp(formData: FormData) {
   const nom = String(formData.get('nom') ?? '').trim()
   const roleDemande = String(formData.get('role') ?? '')
   const entrepriseNom = String(formData.get('entreprise') ?? '').trim()
+  const telephoneSaisi = String(formData.get('telephone') ?? '').trim()
 
   // Le rôle « administrateur » ne peut jamais être demandé depuis le formulaire.
   if (roleDemande !== 'candidat' && roleDemande !== 'recruteur') {
@@ -89,6 +92,15 @@ export async function signUp(formData: FormData) {
   }
   if (roleDemande === 'recruteur' && !entrepriseNom) {
     versPage('/inscription', 'error', 'Indiquez le nom de votre entreprise.')
+  }
+
+  // Téléphone : obligatoire pour un recruteur (paiement, contact), facultatif pour un candidat
+  const telephone = telephoneSaisi ? normaliserTelephone(telephoneSaisi) : null
+  if (roleDemande === 'recruteur' && !telephone) {
+    versPage('/inscription', 'error', telephoneSaisi ? MESSAGE_TELEPHONE_INVALIDE : 'Indiquez votre numéro de téléphone.')
+  }
+  if (telephoneSaisi && !telephone) {
+    versPage('/inscription', 'error', MESSAGE_TELEPHONE_INVALIDE)
   }
 
   const supabase = await createAuthClient()
@@ -113,7 +125,7 @@ export async function signUp(formData: FormData) {
 
   const { error: profileError } = await admin
     .from('utilisateurs')
-    .insert([{ id: userId, email, nom_complet: nom, role }])
+    .insert([{ id: userId, email, nom_complet: nom, role, telephone: telephone?.e164 ?? null }])
 
   if (profileError) {
     await annulerInscription(userId)
@@ -121,11 +133,13 @@ export async function signUp(formData: FormData) {
   }
 
   let entrepriseCreeeId: string | null = null
+  const parametres = await getParametres()
+  const finEssai = ajouterJours(new Date(), parametres.duree_essai_jours).toISOString()
 
   if (roleDemande === 'recruteur') {
     const { data: entreprise, error: entrepriseError } = await admin
       .from('entreprises')
-      .insert([{ nom: entrepriseNom, email, user_id: userId }])
+      .insert([{ nom: entrepriseNom, email, user_id: userId, essai_fin_le: finEssai }])
       .select('id')
       .single()
 
@@ -207,6 +221,11 @@ export async function signIn(formData: FormData) {
     })
     versPage('/connexion', 'error', 'Votre compte est suspendu. Contactez le support.')
   }
+
+  await admin
+    .from('utilisateurs')
+    .update({ derniere_connexion: new Date().toISOString() })
+    .eq('id', data.user.id)
 
   await journaliser({
     acteur: { id: data.user.id, email },

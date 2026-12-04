@@ -17,9 +17,12 @@ interface StatutCandidature {
  * Vérifie que l'utilisateur connecté est un recruteur ou un administrateur.
  * Lance une erreur sinon.
  */
-async function verifierDroitsRecruteur(utilisateur: { role: string | null }) {
+async function verifierDroitsRecruteur(utilisateur: { role: string | null; abonnement_bloque?: boolean }) {
   if (utilisateur.role !== 'recruteur' && utilisateur.role !== 'administrateur') {
     throw new Error("Seul un recruteur ou un administrateur peut modifier une candidature.")
+  }
+  if (utilisateur.abonnement_bloque) {
+    throw new Error("Votre période d'essai ou votre abonnement est terminé. Abonnez-vous pour continuer.")
   }
 }
 
