@@ -6,6 +6,9 @@ import { createSupabaseServerClient } from '@/lib/supabase'
 import { exigerSuperAdmin } from '@/lib/superadmin'
 import { journaliser } from '@/lib/journal'
 import { createRedisClient } from '@/lib/redis'
+import { emailConfigure, envoyerEmail } from '@/lib/email'
+import { modeleTest } from '@/lib/email-modeles'
+import { executerRappels } from '@/lib/rappels'
 import { ajouterJours, getParametres } from '@/lib/abonnement'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -332,4 +335,31 @@ export async function rattacherPaiement(formData: FormData) {
 
   revalidatePath('/', 'layout')
   retour(page, 'message', `Paiement rattaché à ${entreprise.nom} : accès prolongé jusqu'au ${fin.toLocaleDateString('fr-FR')}.`)
+}
+
+/** Envoie un e-mail de test à l'adresse du super admin connecté. */
+export async function envoyerEmailTest() {
+  const admin = await exigerSuperAdmin()
+  const page = '/super-admin/abonnements'
+  if (!emailConfigure()) retour(page, 'error', "L'envoi d'e-mails n'est pas encore configuré (variables SMTP_* dans Vercel).")
+
+  const modele = modeleTest()
+  const res = await envoyerEmail({ a: admin.email, sujet: modele.sujet, texte: modele.texte, html: modele.html })
+  if (!res.ok) retour(page, 'error', res.erreur)
+  retour(page, 'message', `E-mail de test envoyé à ${admin.email}. Vérifiez votre boîte de réception (et les courriers indésirables).`)
+}
+
+/** Lance les rappels tout de suite (équivalent de l'exécution quotidienne automatique). */
+export async function lancerRappelsMaintenant() {
+  await exigerSuperAdmin()
+  const page = '/super-admin/abonnements'
+  const r = await executerRappels()
+  if (!r.actif) retour(page, 'error', r.raison ?? 'Rappels non exécutés.')
+  retour(
+    page,
+    'message',
+    r.envoyes === 0
+      ? 'Aucun rappel à envoyer aujourd\'hui.' + (r.echecs ? ` (${r.echecs} échec(s) d'envoi)` : '')
+      : `${r.envoyes} e-mail(s) envoyé(s) à ${r.entreprises} entreprise(s).` + (r.echecs ? ` ${r.echecs} échec(s) d'envoi.` : '')
+  )
 }

@@ -48,6 +48,7 @@ export async function middleware(request: NextRequest) {
     path.startsWith('/candidature/') ||
     path.startsWith('/auth/') ||
     path.startsWith('/api/webhooks/') ||
+    path.startsWith('/api/cron/') ||
     path.startsWith('/mentions-legales') ||
     path.startsWith('/politique-confidentialite')
 

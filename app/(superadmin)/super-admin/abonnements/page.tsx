@@ -2,7 +2,13 @@ import { exigerSuperAdmin } from '@/lib/superadmin'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { getParametres } from '@/lib/abonnement'
 import { chariowConfigure, lireProduit, webhookConfigure } from '@/lib/chariow'
-import { basculerAbonnementObligatoire, enregistrerParametresAbonnement } from '@/actions/super-admin'
+import {
+  basculerAbonnementObligatoire,
+  enregistrerParametresAbonnement,
+  envoyerEmailTest,
+  lancerRappelsMaintenant,
+} from '@/actions/super-admin'
+import { emailConfigure } from '@/lib/email'
 import { EnTetePage } from '@/components/EnTetePage'
 import { PiedDePage } from '@/components/PiedDePage'
 import { MessageAlerte } from '@/components/MessageAlerte'
@@ -180,6 +186,30 @@ export default async function AbonnementsPage({
               <li>Redéployez le projet sur Vercel pour que les deux variables soient prises en compte, puis utilisez « Send test pulse » dans Chariow.</li>
             </ol>
           </details>
+        </section>
+
+        {/* Rappels par e-mail */}
+        <section className="bg-white rounded-8px border border-fond-secondaire p-6 shadow-sm mb-6">
+          <h2 className="text-lg font-semibold text-texte-principal mb-3">Rappels par e-mail</h2>
+          <div className="flex flex-wrap gap-2 mb-4">
+            <Pastille ok={emailConfigure()} texte={emailConfigure() ? "Envoi d'e-mails configuré" : "Envoi d'e-mails non configuré"} />
+            <Pastille ok={Boolean(process.env.CRON_SECRET)} texte={process.env.CRON_SECRET ? 'Envoi quotidien automatique actif' : 'Envoi quotidien non configuré'} />
+          </div>
+          <p className="text-sm text-texte-secondaire mb-4">
+            Chaque jour, les administrateurs d'entreprise reçoivent un rappel à 7, 3 puis 1 jour de la fin de leur essai ou de leur abonnement, et un message quand l'accès se termine. Chaque rappel n'est envoyé qu'une seule fois. Les rappels ne partent que si l'exigence d'abonnement est activée. Une confirmation est aussi envoyée à chaque paiement reçu.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            <form action={envoyerEmailTest}>
+              <button type="submit" className="bg-white border border-secondaire text-texte-principal px-4 py-2 rounded-4px text-sm font-medium hover:bg-fond-secondaire">
+                M'envoyer un e-mail de test
+              </button>
+            </form>
+            <form action={lancerRappelsMaintenant}>
+              <button type="submit" className="bg-white border border-secondaire text-texte-principal px-4 py-2 rounded-4px text-sm font-medium hover:bg-fond-secondaire">
+                Lancer les rappels maintenant
+              </button>
+            </form>
+          </div>
         </section>
       </main>
       <PiedDePage />

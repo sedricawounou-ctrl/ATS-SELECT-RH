@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { ajouterJours, getParametres } from '@/lib/abonnement'
 import { journaliser } from '@/lib/journal'
+import { envoyerConfirmationPaiement } from '@/lib/rappels'
 
 export interface PaiementReussi {
   venteId: string
@@ -108,6 +109,9 @@ export async function appliquerPaiementReussi(p: PaiementReussi): Promise<IssueP
     entrepriseId: entreprise.id,
     details: { montant: p.montant, devise: p.devise, jusqu_au: fin.toISOString().slice(0, 10), origine: p.origine },
   })
+
+  const { data: nom } = await supabase.from('entreprises').select('nom').eq('id', entreprise.id).single()
+  await envoyerConfirmationPaiement(entreprise.id, nom?.nom ?? 'votre entreprise', fin.toISOString())
 
   return { statut: 'credite', fin: fin.toISOString() }
 }

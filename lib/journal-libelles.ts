@@ -28,6 +28,7 @@ export const LIBELLES_ACTIONS: Record<string, string> = {
   admin_paiement_rattache: 'Paiement rattaché à une entreprise (super admin)',
   admin_export_contacts: 'Export de contacts (super admin)',
   abonnement_paiement_recu: "Paiement d'abonnement reçu",
+  rappel_abonnement_envoye: "Rappel d'abonnement envoyé par e-mail",
   abonnement_paiement_non_attribue: 'Paiement reçu sans entreprise identifiée',
 }
 
@@ -52,6 +53,7 @@ export const GROUPES_ACTIONS: Record<string, { libelle: string; actions: string[
     libelle: 'Abonnements et paiements',
     actions: [
       'abonnement_paiement_recu',
+      'rappel_abonnement_envoye',
       'abonnement_paiement_non_attribue',
       'admin_abonnement_modifie',
       'admin_abonnement_obligatoire_active',
