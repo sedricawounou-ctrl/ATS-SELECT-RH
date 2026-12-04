@@ -14,9 +14,10 @@ import { PiedDePage } from '@/components/PiedDePage'
 export default async function OffreDetailPage({
   params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
-  const offre = await getOffrePublique(params.id)
+  const { id } = await params
+  const offre = await getOffrePublique(id)
 
   if (!offre) {
     return (

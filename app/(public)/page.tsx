@@ -1,4 +1,6 @@
 import { CarteOffre } from '@/components/offres/CarteOffre'
+import { CarteOffreExterne } from '@/components/offres/CarteOffreExterne'
+import { listerOffresExternesPubliques } from '@/lib/offres-externes'
 import { listerOffresPubliques } from '@/actions/offres'
 import { EnTetePage } from '@/components/EnTetePage'
 import { PiedDePage } from '@/components/PiedDePage'
@@ -14,7 +16,7 @@ export const dynamic = 'force-dynamic'
  * Accessible sans compte (candidats, visiteurs).
  */
 export default async function PageAccueil() {
-  const { offres, error } = await listerOffresPubliques()
+  const [{ offres, error }, externes] = await Promise.all([listerOffresPubliques(), listerOffresExternesPubliques()])
 
   if (error) {
     return (
@@ -43,13 +45,13 @@ export default async function PageAccueil() {
           </p>
         </div>
 
-        {!offres || offres.length === 0 ? (
+        {(!offres || offres.length === 0) && externes.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-texte-secondaire text-lg">
               Aucune offre d'emploi n'est publiée pour le moment.
             </p>
           </div>
-        ) : (
+        ) : offres && offres.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {offres.map((offre: any) => (
               <CarteOffre
@@ -63,6 +65,27 @@ export default async function PageAccueil() {
               />
             ))}
           </div>
+        ) : null}
+
+        {externes.length > 0 && (
+          <section className={offres && offres.length > 0 ? 'mt-12' : ''} aria-labelledby="titre-partenaires">
+            <h2 id="titre-partenaires" className="text-xl font-bold text-texte-principal">Offres de nos recruteurs partenaires</h2>
+            <p className="text-texte-secondaire mt-1 mb-6">
+              Ces offres sont relayées par ATS Select RH : vous postulez directement sur la plateforme du recruteur.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {externes.map((o) => (
+                <CarteOffreExterne
+                  key={o.id}
+                  id={o.id}
+                  titre={o.titre}
+                  entreprise={o.entreprise}
+                  localisation={o.localisation}
+                  imageUrl={o.imageUrl}
+                />
+              ))}
+            </div>
+          </section>
         )}
       </main>
 

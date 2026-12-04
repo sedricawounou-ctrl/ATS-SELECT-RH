@@ -16,9 +16,10 @@ import { PiedDePage } from '@/components/PiedDePage'
 export default async function ModifierOffrePage({
   params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
-  const offre = await getOffrePourModification(params.id)
+  const { id } = await params
+  const offre = await getOffrePourModification(id)
 
   if (!offre) {
     return (

@@ -17,14 +17,15 @@ import { createSupabaseServerClient } from '@/lib/supabase'
 export default async function ConfirmationPage({
   params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
+  const { id } = await params
   const supabase = createSupabaseServerClient()
 
   const { data: candidature, error } = await supabase
     .from('candidatures')
     .select('id, statut, preselection, created_at')
-    .eq('id', params.id)
+    .eq('id', id)
     .single()
 
   if (error || !candidature) {

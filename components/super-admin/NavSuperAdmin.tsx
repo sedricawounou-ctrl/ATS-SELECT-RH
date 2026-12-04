@@ -7,6 +7,7 @@ const ONGLETS = [
   { cle: 'abonnements', href: '/super-admin/abonnements', libelle: 'Abonnements' },
   { cle: 'paiements', href: '/super-admin/paiements', libelle: 'Paiements' },
   { cle: 'export', href: '/super-admin/export', libelle: 'Export Excel' },
+  { cle: 'offres-externes', href: '/super-admin/offres-externes', libelle: 'Offres externes' },
   { cle: 'activite', href: '/super-admin/activite', libelle: "Journal d'activité" },
 ]
 
